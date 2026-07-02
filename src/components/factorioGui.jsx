@@ -11,6 +11,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Lock,
+  Move,
   Search,
   Undo2,
   Unlock
@@ -747,6 +748,7 @@ function nearestCanvasDropTarget(event, parentId, nodes = []) {
 
 function canvasDropHandlers({
   dragActive,
+  dragEffect = "copy",
   onBuilderDrop,
   onBuilderDropTargetOver,
   resolveTarget
@@ -766,7 +768,7 @@ function canvasDropHandlers({
       event.preventDefault();
       event.stopPropagation();
       if (event.dataTransfer) {
-        event.dataTransfer.dropEffect = "copy";
+        event.dataTransfer.dropEffect = dragEffect;
       }
     }
   }
@@ -787,8 +789,85 @@ function canvasDropHandlers({
   return {
     onDragEnter: handleDragOver,
     onDragOver: handleDragOver,
-    onDrop: handleDrop
+    onDrop: handleDrop,
+    onMouseMove: handleDragOver,
+    onPointerMove: handleDragOver
   };
+}
+
+function canvasMoveDragHandlers({
+  atom,
+  moveMode = false,
+  node,
+  onCanvasMoveDragStart
+}) {
+  const moveAtom = atom ?? node?.atom;
+  if (!moveMode || !node?.id || !moveAtom || !onCanvasMoveDragStart) {
+    return {};
+  }
+
+  function handleMovePointerDown(event) {
+    if (event.button !== 0) {
+      return;
+    }
+
+    event.preventDefault();
+    event.stopPropagation();
+    const accepted = onCanvasMoveDragStart({ nodeId: node.id, atom: moveAtom }, event);
+    if (accepted === false) {
+      return;
+    }
+  }
+
+  return {
+    "data-fx-move-draggable": "true",
+    "data-fx-move-source-id": node.id,
+    onMouseDown: handleMovePointerDown,
+    onPointerDown: handleMovePointerDown
+  };
+}
+
+function canvasMoveAtomLabel(atom) {
+  if (atom === FRAME_ATOM_ID) {
+    return "Frame";
+  }
+
+  if (atom === HORIZONTAL_FLOW_ATOM_ID) {
+    return "Horizontal Flow";
+  }
+
+  if (atom === LABEL_ATOM_ID) {
+    return "Label";
+  }
+
+  return "Filler";
+}
+
+function CanvasMoveHandle({
+  atom,
+  depth = 0,
+  node,
+  onCanvasMoveDragStart
+}) {
+  const moveHandlers = canvasMoveDragHandlers({
+    atom,
+    moveMode: true,
+    node,
+    onCanvasMoveDragStart
+  });
+
+  return (
+    <button
+      type="button"
+      className="fx-gui-canvas-move-handle"
+      data-anchor={`canvas_move_handle_${node.id}`}
+      aria-label={`Move ${canvasMoveAtomLabel(atom)}`}
+      style={{ "--fx-canvas-move-handle-offset": `${3 + depth * 22}px` }}
+      {...moveHandlers}
+    >
+      <Move size={12} aria-hidden="true" />
+    </button>
+  );
 }
 
 function isCanvasDropParent(activeTarget, parentId) {
@@ -829,6 +908,9 @@ function CanvasDropTarget({
       ]
         .filter(Boolean)
         .join(" ")}
+      data-fx-drop-index={index}
+      data-fx-drop-parent-id={parentId}
+      data-fx-drop-surface="canvas"
       style={targetStyle}
     />
   );
@@ -890,14 +972,21 @@ function FlowChildren({
   onBuilderDrop,
   onBuilderDropTargetOver,
   builderDragActive,
+  builderDragSourceId = null,
   builderDropTarget,
   parentStyleReference,
   builderDragAtom = null,
+  moveHandleDepth = 0,
+  moveMode = false,
+  onCanvasMoveDragStart,
   editingLabelId = null,
   onLabelTextEditCancel,
   onLabelTextEditCommit,
   onLabelTextEditStart
 }) {
+  const visibleNodes = builderDragSourceId
+    ? nodes.filter((node) => node.id !== builderDragSourceId)
+    : nodes;
   const ghostIndex =
     builderDropTarget?.surface === "canvas" && builderDropTarget.parentId === parentId
       ? builderDropTarget.index
@@ -905,15 +994,15 @@ function FlowChildren({
   const renderedChildren = [];
 
   if (builderDragActive) {
-    for (let index = 0; index <= nodes.length; index += 1) {
+    for (let index = 0; index <= visibleNodes.length; index += 1) {
       renderedChildren.push(
         <CanvasDropTarget
           builderDropTarget={builderDropTarget}
-          emptyParent={nodes.length === 0}
+          emptyParent={visibleNodes.length === 0}
           index={index}
           key={`${parentId}-target-${index}`}
           parentId={parentId}
-          slotCount={nodes.length}
+          slotCount={visibleNodes.length}
         />
       );
     }
@@ -922,30 +1011,34 @@ function FlowChildren({
   if (ghostIndex === 0) {
     renderedChildren.push(
         <CanvasDropPreviewSlot
-          emptyParent={nodes.length === 0}
+          emptyParent={visibleNodes.length === 0}
           index={0}
           key={`${parentId}-preview-0`}
           parentPrimitive={parentPrimitive}
           parentStyleReference={parentStyleReference}
           previewAtom={builderDragAtom ?? FRAME_ATOM_ID}
-          slotCount={nodes.length}
+          slotCount={visibleNodes.length}
         />
     );
   }
 
-  nodes.forEach((node, index) => {
+  visibleNodes.forEach((node, index) => {
     renderedChildren.push(
       <GuiLayoutNode
         builderDragAtom={builderDragAtom}
         builderDragActive={builderDragActive}
+        builderDragSourceId={builderDragSourceId}
         builderDropTarget={builderDropTarget}
         inspectedAnchor={inspectedAnchor}
         inspectorActive={inspectorActive}
         inspectorLocked={inspectorLocked}
         key={node.id}
+        moveMode={moveMode}
+        moveHandleDepth={moveHandleDepth}
         node={node}
         onBuilderDrop={onBuilderDrop}
         onBuilderDropTargetOver={onBuilderDropTargetOver}
+        onCanvasMoveDragStart={onCanvasMoveDragStart}
         onInspect={onInspect}
         onInspectLock={onInspectLock}
         editingLabelId={editingLabelId}
@@ -963,7 +1056,7 @@ function FlowChildren({
           parentPrimitive={parentPrimitive}
           parentStyleReference={parentStyleReference}
           previewAtom={builderDragAtom ?? FRAME_ATOM_ID}
-          slotCount={nodes.length}
+          slotCount={visibleNodes.length}
         />
       );
     }
@@ -993,6 +1086,9 @@ export function GuiLabel({
   inspectorActive = false,
   inspectorLocked = false,
   inspectedAnchor = node.id,
+  builderDragSourceId = null,
+  moveMode = false,
+  onCanvasMoveDragStart,
   onInspect,
   onInspectLock,
   editingLabelId = null,
@@ -1008,6 +1104,12 @@ export function GuiLabel({
     inspectedAnchor,
     onInspect,
     onInspectLock
+  });
+  const moveHandlers = canvasMoveDragHandlers({
+    atom: LABEL_ATOM_ID,
+    moveMode: moveMode && !editing,
+    node,
+    onCanvasMoveDragStart
   });
 
   function startTextEdit(event) {
@@ -1025,6 +1127,8 @@ export function GuiLabel({
       node={node}
       className={[
         labelInspector.className,
+        moveMode && !editing ? "is-move-draggable" : "",
+        builderDragSourceId === node.id ? "is-builder-drag-source" : "",
         editing ? "is-editing" : ""
       ]
         .filter(Boolean)
@@ -1035,6 +1139,7 @@ export function GuiLabel({
       onFocus={labelInspector.onFocus}
       onMouseEnter={labelInspector.onMouseEnter}
       onMouseMove={labelInspector.onMouseMove}
+      {...moveHandlers}
     >
       {editing ? (
         <GuiLabelTextEditor
@@ -1052,6 +1157,9 @@ export function GuiFiller({
   inspectorActive = false,
   inspectorLocked = false,
   inspectedAnchor = node.id,
+  builderDragSourceId = null,
+  moveMode = false,
+  onCanvasMoveDragStart,
   onInspect,
   onInspectLock
 }) {
@@ -1063,16 +1171,29 @@ export function GuiFiller({
     onInspect,
     onInspectLock
   });
+  const moveHandlers = canvasMoveDragHandlers({
+    atom: FILLER_ATOM_ID,
+    moveMode,
+    node,
+    onCanvasMoveDragStart
+  });
 
   return (
     <GuiFillerShell
       node={node}
-      className={fillerInspector.className}
+      className={[
+        fillerInspector.className,
+        moveMode ? "is-move-draggable" : "",
+        builderDragSourceId === node.id ? "is-builder-drag-source" : ""
+      ]
+        .filter(Boolean)
+        .join(" ")}
       tabIndex={fillerInspector.tabIndex}
       onClick={fillerInspector.onClick}
       onFocus={fillerInspector.onFocus}
       onMouseEnter={fillerInspector.onMouseEnter}
       onMouseMove={fillerInspector.onMouseMove}
+      {...moveHandlers}
     />
   );
 }
@@ -1087,8 +1208,12 @@ export function GuiFrame({
   onInspect,
   onInspectLock,
   builderDragActive = false,
+  builderDragSourceId = null,
   builderDropTarget = null,
   builderDragAtom = null,
+  moveMode = false,
+  moveHandleDepth = 0,
+  onCanvasMoveDragStart,
   editingLabelId = null,
   onLabelTextEditCancel,
   onLabelTextEditCommit,
@@ -1103,6 +1228,9 @@ export function GuiFrame({
     onInspectLock
   });
   const children = node.children ?? [];
+  const dropChildren = builderDragSourceId
+    ? children.filter((child) => child.id !== builderDragSourceId)
+    : children;
   const parentDropTarget = createBuilderDropTarget({
     parentId: node.id,
     index: children.length,
@@ -1112,8 +1240,20 @@ export function GuiFrame({
     dragActive: builderDragActive,
     onBuilderDrop,
     onBuilderDropTargetOver,
-    resolveTarget: (event) => nearestCanvasDropTarget(event, node.id, children)
+    dragEffect: builderDragSourceId ? "move" : "copy",
+    resolveTarget: (event) => nearestCanvasDropTarget(event, node.id, dropChildren)
   });
+  const moveHandlers = canvasMoveDragHandlers({
+    atom: FRAME_ATOM_ID,
+    moveMode,
+    node,
+    onCanvasMoveDragStart
+  });
+
+  function handleFrameMouseMove(event) {
+    frameInspector.onMouseMove?.(event);
+    dropHandlers.onMouseMove(event);
+  }
 
   return (
     <GuiFrameShell
@@ -1122,6 +1262,8 @@ export function GuiFrame({
         isCanvasDropParent(builderDropTarget, parentDropTarget?.parentId)
           ? "is-builder-drop-parent"
           : "",
+        moveMode ? "is-move-draggable" : "",
+        builderDragSourceId === node.id ? "is-builder-drag-source" : "",
         frameInspector.className
       ]
         .filter(Boolean)
@@ -1130,21 +1272,35 @@ export function GuiFrame({
       onDragEnter={dropHandlers.onDragEnter}
       onDragOver={dropHandlers.onDragOver}
       onDrop={dropHandlers.onDrop}
+      onPointerMove={dropHandlers.onPointerMove}
       onClick={frameInspector.onClick}
       onFocus={frameInspector.onFocus}
       onMouseEnter={frameInspector.onMouseEnter}
-      onMouseMove={frameInspector.onMouseMove}
+      onMouseMove={handleFrameMouseMove}
+      {...moveHandlers}
     >
+      {moveMode ? (
+        <CanvasMoveHandle
+          atom={FRAME_ATOM_ID}
+          depth={moveHandleDepth}
+          node={node}
+          onCanvasMoveDragStart={onCanvasMoveDragStart}
+        />
+      ) : null}
       <FlowChildren
         builderDragActive={builderDragActive}
         builderDragAtom={builderDragAtom}
+        builderDragSourceId={builderDragSourceId}
         builderDropTarget={builderDropTarget}
         inspectedAnchor={inspectedAnchor}
         inspectorActive={inspectorActive}
         inspectorLocked={inspectorLocked}
+        moveMode={moveMode}
+        moveHandleDepth={moveHandleDepth + 1}
         nodes={children}
         onBuilderDrop={onBuilderDrop}
         onBuilderDropTargetOver={onBuilderDropTargetOver}
+        onCanvasMoveDragStart={onCanvasMoveDragStart}
         onInspect={onInspect}
         onInspectLock={onInspectLock}
         editingLabelId={editingLabelId}
@@ -1169,8 +1325,12 @@ export function GuiHorizontalFlow({
   onInspect,
   onInspectLock,
   builderDragActive = false,
+  builderDragSourceId = null,
   builderDropTarget = null,
   builderDragAtom = null,
+  moveMode = false,
+  moveHandleDepth = 0,
+  onCanvasMoveDragStart,
   editingLabelId = null,
   onLabelTextEditCancel,
   onLabelTextEditCommit,
@@ -1185,6 +1345,9 @@ export function GuiHorizontalFlow({
     onInspectLock
   });
   const children = node.children ?? [];
+  const dropChildren = builderDragSourceId
+    ? children.filter((child) => child.id !== builderDragSourceId)
+    : children;
   const parentDropTarget = createBuilderDropTarget({
     parentId: node.id,
     index: children.length,
@@ -1194,8 +1357,20 @@ export function GuiHorizontalFlow({
     dragActive: builderDragActive,
     onBuilderDrop,
     onBuilderDropTargetOver,
-    resolveTarget: (event) => nearestCanvasDropTarget(event, node.id, children)
+    dragEffect: builderDragSourceId ? "move" : "copy",
+    resolveTarget: (event) => nearestCanvasDropTarget(event, node.id, dropChildren)
   });
+  const moveHandlers = canvasMoveDragHandlers({
+    atom: HORIZONTAL_FLOW_ATOM_ID,
+    moveMode,
+    node,
+    onCanvasMoveDragStart
+  });
+
+  function handleFlowMouseMove(event) {
+    flowInspector.onMouseMove?.(event);
+    dropHandlers.onMouseMove(event);
+  }
 
   return (
     <GuiHorizontalFlowShell
@@ -1204,6 +1379,8 @@ export function GuiHorizontalFlow({
         isCanvasDropParent(builderDropTarget, parentDropTarget?.parentId)
           ? "is-builder-drop-parent"
           : "",
+        moveMode ? "is-move-draggable" : "",
+        builderDragSourceId === node.id ? "is-builder-drag-source" : "",
         flowInspector.className
       ]
         .filter(Boolean)
@@ -1212,21 +1389,35 @@ export function GuiHorizontalFlow({
       onDragEnter={dropHandlers.onDragEnter}
       onDragOver={dropHandlers.onDragOver}
       onDrop={dropHandlers.onDrop}
+      onPointerMove={dropHandlers.onPointerMove}
       onClick={flowInspector.onClick}
       onFocus={flowInspector.onFocus}
       onMouseEnter={flowInspector.onMouseEnter}
-      onMouseMove={flowInspector.onMouseMove}
+      onMouseMove={handleFlowMouseMove}
+      {...moveHandlers}
     >
+      {moveMode ? (
+        <CanvasMoveHandle
+          atom={HORIZONTAL_FLOW_ATOM_ID}
+          depth={moveHandleDepth}
+          node={node}
+          onCanvasMoveDragStart={onCanvasMoveDragStart}
+        />
+      ) : null}
       <FlowChildren
         builderDragActive={builderDragActive}
         builderDragAtom={builderDragAtom}
+        builderDragSourceId={builderDragSourceId}
         builderDropTarget={builderDropTarget}
         inspectedAnchor={inspectedAnchor}
         inspectorActive={inspectorActive}
         inspectorLocked={inspectorLocked}
+        moveMode={moveMode}
+        moveHandleDepth={moveHandleDepth + 1}
         nodes={children}
         onBuilderDrop={onBuilderDrop}
         onBuilderDropTargetOver={onBuilderDropTargetOver}
+        onCanvasMoveDragStart={onCanvasMoveDragStart}
         onInspect={onInspect}
         onInspectLock={onInspectLock}
         editingLabelId={editingLabelId}
@@ -1262,12 +1453,16 @@ export function GuiWindow({
   onTitlebarPointerUp,
   onTitlebarPointerCancel,
   builderDragActive = false,
+  builderDragSourceId = null,
   builderDropTarget = null,
   builderDragAtom = null,
   editingLabelId = null,
+  moveHandleDepth = 0,
   onLabelTextEditCancel,
   onLabelTextEditCommit,
   onLabelTextEditStart,
+  moveMode = false,
+  onCanvasMoveDragStart,
   styleReference = frameStyleReference,
   shadowsVisible = true
 }) {
@@ -1333,11 +1528,23 @@ export function GuiWindow({
   });
   const bodyDropHandlers = canvasDropHandlers({
     dragActive: builderDragActive,
+    dragEffect: builderDragSourceId ? "move" : "copy",
     onBuilderDrop,
     onBuilderDropTargetOver,
-    resolveTarget: (event) => nearestCanvasDropTarget(event, bodyAnchor, bodyChildren)
+    resolveTarget: (event) => nearestCanvasDropTarget(
+      event,
+      bodyAnchor,
+      builderDragSourceId
+        ? bodyChildren.filter((child) => child.id !== builderDragSourceId)
+        : bodyChildren
+    )
   });
   const bodyStyle = windowBodyStyleVariables(bodyStyleReference);
+
+  function handleBodyMouseMove(event) {
+    bodyInspector.onMouseMove?.(event);
+    bodyDropHandlers.onMouseMove(event);
+  }
 
   return (
     <section
@@ -1494,21 +1701,26 @@ export function GuiWindow({
         onDragEnter={bodyDropHandlers.onDragEnter}
         onDragOver={bodyDropHandlers.onDragOver}
         onDrop={bodyDropHandlers.onDrop}
+        onPointerMove={bodyDropHandlers.onPointerMove}
         onMouseEnter={bodyInspector.onMouseEnter}
-        onMouseMove={bodyInspector.onMouseMove}
+        onMouseMove={handleBodyMouseMove}
         onClick={bodyInspector.onClick}
         onFocus={bodyInspector.onFocus}
       >
         <FlowChildren
           builderDragActive={builderDragActive}
           builderDragAtom={builderDragAtom}
+          builderDragSourceId={builderDragSourceId}
           builderDropTarget={builderDropTarget}
           inspectedAnchor={inspectedAnchor}
           inspectorActive={inspectorActive}
           inspectorLocked={inspectorLocked}
+          moveMode={moveMode}
+          moveHandleDepth={moveHandleDepth}
           nodes={bodyChildren}
           onBuilderDrop={onBuilderDrop}
           onBuilderDropTargetOver={onBuilderDropTargetOver}
+          onCanvasMoveDragStart={onCanvasMoveDragStart}
           onInspect={onInspect}
           onInspectLock={onInspectLock}
           editingLabelId={editingLabelId}

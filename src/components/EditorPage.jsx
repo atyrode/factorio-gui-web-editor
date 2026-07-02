@@ -6,6 +6,7 @@ import {
   Eye,
   Maximize2,
   MousePointer2,
+  Move,
   PanelBottomOpen,
   ScanSearch,
   SlidersHorizontal,
@@ -100,6 +101,7 @@ const SIDEBAR_MIN_WIDTH = 240;
 const SIDEBAR_MAX_WIDTH = 640;
 const SIDEBAR_STAGE_MIN_WIDTH = 420;
 const CANVAS_TOOL_SELECT = "select";
+const CANVAS_TOOL_MOVE = "move";
 const CANVAS_TOOL_INSPECT = "inspect";
 const CANVAS_TOOL_RESIZE = "resize";
 const PROPERTIES_TAB_PROPERTIES = "properties";
@@ -167,7 +169,8 @@ function normalizeWindow(value) {
 }
 
 function normalizeCanvasTool(value, fallback = CANVAS_TOOL_SELECT) {
-  return [CANVAS_TOOL_SELECT, CANVAS_TOOL_INSPECT, CANVAS_TOOL_RESIZE].includes(value)
+  return [CANVAS_TOOL_SELECT, CANVAS_TOOL_MOVE, CANVAS_TOOL_INSPECT, CANVAS_TOOL_RESIZE]
+    .includes(value)
     ? value
     : fallback;
 }
@@ -708,11 +711,14 @@ function EditorCanvas({
   onWindowLocationChange,
   builderDragActive,
   builderDragAtom = null,
+  builderDragSourceId = null,
   builderDropTarget,
   editingLabelId = null,
   onLabelTextEditCancel,
   onLabelTextEditCommit,
   onLabelTextEditStart,
+  onCanvasMoveDragStart,
+  moveMode = false,
   resizeMode = false,
   shadowsVisible = true
 }) {
@@ -793,7 +799,7 @@ function EditorCanvas({
   }, [currentWindow, inspectorActive, inspectorPreview]);
 
   function startWindowDrag(event) {
-    if (inspectorActive || event.button !== 0 || !currentWindow || !canvasRef.current) {
+    if (inspectorActive || moveMode || event.button !== 0 || !currentWindow || !canvasRef.current) {
       return;
     }
 
@@ -890,8 +896,11 @@ function EditorCanvas({
           bodyStyleReference={bodyStyleReference}
           builderDragActive={builderDragActive}
           builderDragAtom={builderDragAtom}
+          builderDragSourceId={builderDragSourceId}
           builderDropTarget={builderDropTarget}
           editingLabelId={editingLabelId}
+          moveMode={moveMode}
+          onCanvasMoveDragStart={onCanvasMoveDragStart}
           onLabelTextEditCancel={onLabelTextEditCancel}
           onLabelTextEditCommit={onLabelTextEditCommit}
           onLabelTextEditStart={onLabelTextEditStart}
@@ -1112,6 +1121,10 @@ function createSpecForAtom(atom, nodeNumber) {
 
 function dragAtom(drag) {
   return drag?.atom ?? null;
+}
+
+function dragSourceId(drag) {
+  return typeof drag?.sourceId === "string" ? drag.sourceId : null;
 }
 
 const LAYOUT_SETTING_FIELDS = Object.freeze([
@@ -1713,6 +1726,27 @@ function EditorToolButton({ active, anchor, icon: Icon, label, onClick }) {
   );
 }
 
+function CanvasMoveDragProxy({ drag, position }) {
+  if (drag?.kind !== "canvas" || !drag.atom || !position) {
+    return null;
+  }
+
+  return (
+    <div
+      aria-hidden="true"
+      className="fx-builder-palette__item fx-builder-palette__drag-proxy is-dragging"
+      data-anchor="canvas_move_drag_proxy"
+      style={{
+        left: `${position.x}px`,
+        top: `${position.y}px`
+      }}
+    >
+      <span>{builderAtomLabel(drag.atom)}</span>
+      <code>{builderAtomCode(drag.atom)}</code>
+    </div>
+  );
+}
+
 function PropertiesTabButton({ active, anchor, children, onClick }) {
   return (
     <button
@@ -1738,16 +1772,22 @@ export function EditorPage() {
   const [layoutClipboard, setLayoutClipboard] = useState(null);
   const [builderDrag, setBuilderDrag] = useState(null);
   const [builderDropTarget, setBuilderDropTarget] = useState(null);
+  const [builderDragPosition, setBuilderDragPosition] = useState(null);
   const [resizeDraft, setResizeDraft] = useState(null);
   const [labelTextEditingId, setLabelTextEditingId] = useState(null);
   const [designFileStatus, setDesignFileStatus] = useState(null);
   const editorStateRef = useRef(editorState);
   const editorHistoryRef = useRef(editorHistory);
   const editSessionSnapshotRef = useRef(null);
+  const pendingCanvasMoveDragRef = useRef(null);
+  const builderDragRef = useRef(builderDrag);
+  const builderDropTargetRef = useRef(builderDropTarget);
   const shellRef = useRef(null);
   const sidebarResizeRef = useRef(null);
   editorStateRef.current = editorState;
   editorHistoryRef.current = editorHistory;
+  builderDragRef.current = builderDrag;
+  builderDropTargetRef.current = builderDropTarget;
   const {
     title,
     windowSize,
@@ -1805,7 +1845,9 @@ export function EditorPage() {
     setResizeDraft(null);
     setBuilderDrag(null);
     setBuilderDropTarget(null);
+    setBuilderDragPosition(null);
     setLabelTextEditingId(null);
+    pendingCanvasMoveDragRef.current = null;
   }
 
   function updateEditorState(updater) {
@@ -2074,6 +2116,10 @@ export function EditorPage() {
     const nextTool = normalizeCanvasTool(tool);
     setResizeDraft(null);
     setLabelTextEditingId(null);
+    setBuilderDrag(null);
+    setBuilderDropTarget(null);
+    setBuilderDragPosition(null);
+    pendingCanvasMoveDragRef.current = null;
     if (nextTool !== CANVAS_TOOL_INSPECT) {
       setInspectorPreview(null);
     }
@@ -2594,6 +2640,166 @@ export function EditorPage() {
     };
   }, [currentWindow, inspectedAnchor, layoutClipboard]);
 
+  useEffect(() => {
+    if (!builderDrag) {
+      return undefined;
+    }
+
+    function handleBuilderDragCancel(event) {
+      if (event.key === "Escape") {
+        clearBuilderDrag();
+      }
+    }
+
+    function deferBuilderDragClear() {
+      window.setTimeout(clearBuilderDrag, 0);
+    }
+
+    window.addEventListener("dragend", deferBuilderDragClear, true);
+    window.addEventListener("drop", deferBuilderDragClear, true);
+    window.addEventListener("keydown", handleBuilderDragCancel);
+    return () => {
+      window.removeEventListener("dragend", deferBuilderDragClear, true);
+      window.removeEventListener("drop", deferBuilderDragClear, true);
+      window.removeEventListener("keydown", handleBuilderDragCancel);
+    };
+  }, [builderDrag]);
+
+  useEffect(() => {
+    function handleCanvasMovePointerMove(event) {
+      const pendingDrag = pendingCanvasMoveDragRef.current;
+      if (pendingDrag) {
+        const deltaX = event.clientX - pendingDrag.startX;
+        const deltaY = event.clientY - pendingDrag.startY;
+        if (Math.hypot(deltaX, deltaY) < 4) {
+          return;
+        }
+
+        event.preventDefault();
+        beginPendingCanvasMoveDrag(event);
+        return;
+      }
+
+      const activeDrag = builderDragRef.current;
+      if (activeDrag?.kind !== "canvas" || !activeDrag.detached) {
+        return;
+      }
+
+      event.preventDefault();
+      setBuilderDragPosition({ x: event.clientX, y: event.clientY });
+      updateCanvasMoveDropTargetFromPoint(event.clientX, event.clientY, activeDrag, event.target);
+    }
+
+    function handleCanvasMovePointerUp(event) {
+      if (pendingCanvasMoveDragRef.current) {
+        pendingCanvasMoveDragRef.current = null;
+        return;
+      }
+
+      const activeDrag = builderDragRef.current;
+      if (activeDrag?.kind !== "canvas" || !activeDrag.detached) {
+        return;
+      }
+
+      event.preventDefault();
+      finishCanvasMoveDrag(event);
+    }
+
+    function handleCanvasMovePointerCancel() {
+      if (pendingCanvasMoveDragRef.current || builderDragRef.current?.detached) {
+        clearBuilderDrag();
+      }
+    }
+
+    window.addEventListener("mouseup", handleCanvasMovePointerUp, true);
+    window.addEventListener("mousemove", handleCanvasMovePointerMove, true);
+    window.addEventListener("pointermove", handleCanvasMovePointerMove, true);
+    window.addEventListener("pointerup", handleCanvasMovePointerUp, true);
+    window.addEventListener("pointercancel", handleCanvasMovePointerCancel, true);
+    return () => {
+      window.removeEventListener("mouseup", handleCanvasMovePointerUp, true);
+      window.removeEventListener("mousemove", handleCanvasMovePointerMove, true);
+      window.removeEventListener("pointermove", handleCanvasMovePointerMove, true);
+      window.removeEventListener("pointerup", handleCanvasMovePointerUp, true);
+      window.removeEventListener("pointercancel", handleCanvasMovePointerCancel, true);
+    };
+  }, [activeCanvasTool, currentWindow]);
+
+  function canvasDropTargetFromPoint(clientX, clientY, eventTarget = null) {
+    if (typeof document === "undefined") {
+      return null;
+    }
+
+    const element = eventTarget?.closest?.("[data-fx-drop-parent-id][data-fx-drop-index]") ??
+      document
+        .elementFromPoint(clientX, clientY)
+        ?.closest("[data-fx-drop-parent-id][data-fx-drop-index]");
+    if (!element) {
+      return null;
+    }
+
+    return {
+      parentId: element.dataset.fxDropParentId,
+      index: Number(element.dataset.fxDropIndex),
+      surface: element.dataset.fxDropSurface ?? "canvas"
+    };
+  }
+
+  function updateCanvasMoveDropTargetFromPoint(
+    clientX,
+    clientY,
+    drag = builderDragRef.current,
+    eventTarget = null
+  ) {
+    const target = canvasDropTargetFromPoint(clientX, clientY, eventTarget);
+    if (!target || !updateBuilderDropTarget(target, drag)) {
+      builderDropTargetRef.current = null;
+      setBuilderDropTarget(null);
+      return false;
+    }
+
+    return true;
+  }
+
+  function beginPendingCanvasMoveDrag(event) {
+    const pendingDrag = pendingCanvasMoveDragRef.current;
+    if (!pendingDrag || activeCanvasTool !== CANVAS_TOOL_MOVE || !currentWindow) {
+      pendingCanvasMoveDragRef.current = null;
+      return null;
+    }
+
+    const drag = {
+      kind: "canvas",
+      detached: true,
+      sourceId: pendingDrag.sourceId,
+      atom: pendingDrag.atom
+    };
+    pendingCanvasMoveDragRef.current = null;
+    builderDragRef.current = drag;
+    builderDropTargetRef.current = null;
+    setBuilderDrag(drag);
+    setBuilderDropTarget(null);
+    setBuilderDragPosition({ x: event.clientX, y: event.clientY });
+    updateCanvasMoveDropTargetFromPoint(event.clientX, event.clientY, drag, event.target);
+    return drag;
+  }
+
+  function finishCanvasMoveDrag(event) {
+    const drag = builderDragRef.current;
+    if (drag?.kind !== "canvas" || !drag.detached) {
+      return false;
+    }
+
+    const target = canvasDropTargetFromPoint(event.clientX, event.clientY, event.target);
+    if (!target || !commitBuilderDrop(target, drag)) {
+      clearBuilderDrag();
+      return false;
+    }
+
+    clearBuilderDrag();
+    return true;
+  }
+
   function normalizeDropTarget(
     target,
     drag = builderDrag,
@@ -2604,7 +2810,7 @@ export function EditorPage() {
       !drag ||
       !canDropLayoutNode(
         layoutChildren,
-        null,
+        dragSourceId(drag),
         target.parentId,
         dragAtom(drag)
       )
@@ -2617,12 +2823,21 @@ export function EditorPage() {
       return null;
     }
 
+    const sourceId = dragSourceId(drag);
+    const sourceMatch = sourceId ? findLayoutNode(layoutChildren, sourceId) : null;
+    const sourceInTargetParent = sourceMatch?.parentId === target.parentId;
+    const visibleChildCount = sourceInTargetParent
+      ? Math.max(0, parentChildren.length - 1)
+      : parentChildren.length;
     const index = Math.min(
       Math.max(0, Math.round(Number(target.index) || 0)),
-      parentChildren.length
+      visibleChildCount
     );
+    const layoutIndex = sourceInTargetParent && sourceMatch.index < index
+      ? index + 1
+      : index;
 
-    return { parentId: target.parentId, index, surface: target.surface };
+    return { parentId: target.parentId, index, layoutIndex, surface: target.surface };
   }
 
   function updateBuilderDropTarget(target, drag = builderDrag) {
@@ -2632,6 +2847,7 @@ export function EditorPage() {
 
     const normalizedTarget = normalizeDropTarget(target, drag);
     if (normalizedTarget) {
+      builderDropTargetRef.current = normalizedTarget;
       setBuilderDropTarget(normalizedTarget);
       return true;
     }
@@ -2640,8 +2856,12 @@ export function EditorPage() {
   }
 
   function clearBuilderDrag() {
+    pendingCanvasMoveDragRef.current = null;
+    builderDragRef.current = null;
+    builderDropTargetRef.current = null;
     setBuilderDrag(null);
     setBuilderDropTarget(null);
+    setBuilderDragPosition(null);
   }
 
   function handlePaletteDragStart(drag) {
@@ -2651,12 +2871,50 @@ export function EditorPage() {
     }
 
     setResizeDraft(null);
+    builderDragRef.current = drag;
+    builderDropTargetRef.current = null;
     setBuilderDrag(drag);
     setBuilderDropTarget(null);
   }
 
+  function handleCanvasMoveDragStart({ nodeId, atom }, event) {
+    if (activeCanvasTool !== CANVAS_TOOL_MOVE || !currentWindow) {
+      clearBuilderDrag();
+      return false;
+    }
+
+    if (event?.button != null && event.button !== 0) {
+      return false;
+    }
+
+    const match = findLayoutNode(currentWindow.layoutChildren, nodeId);
+    if (!match) {
+      clearBuilderDrag();
+      return false;
+    }
+
+    pendingCanvasMoveDragRef.current = {
+      sourceId: nodeId,
+      atom: match.node.atom ?? atom,
+      startX: event.clientX,
+      startY: event.clientY
+    };
+    setResizeDraft(null);
+    setLabelTextEditingId(null);
+    setBuilderDrag(null);
+    setBuilderDropTarget(null);
+    setBuilderDragPosition(null);
+    selectInspectorComponent(nodeId, PROPERTIES_TAB_PROPERTIES);
+    return true;
+  }
+
+  function readCanvasDrag(event, readPayload = true) {
+    return readBuilderPaletteDrag(event?.dataTransfer, readPayload) ??
+      builderDrag;
+  }
+
   function handleCanvasDropTargetOver(target, event) {
-    const drag = readBuilderPaletteDrag(event?.dataTransfer, false) ?? builderDrag;
+    const drag = readCanvasDrag(event, false);
 
     if (!drag) {
       return false;
@@ -2666,7 +2924,7 @@ export function EditorPage() {
   }
 
   function handleCanvasDrop(target, event) {
-    const drag = readBuilderPaletteDrag(event?.dataTransfer, true) ?? builderDrag;
+    const drag = readCanvasDrag(event, true);
     return commitBuilderDrop(target, drag);
   }
 
@@ -2803,6 +3061,20 @@ export function EditorPage() {
         };
       }
 
+      if (drag.kind === "canvas" && drag.sourceId) {
+        const movement = moveLayoutNode(
+          layoutState.layoutChildren,
+          drag.sourceId,
+          currentTarget.parentId,
+          currentTarget.layoutIndex ?? currentTarget.index
+        );
+        return {
+          ...movement,
+          selectedAnchor: drag.sourceId,
+          nextLayoutNodeNumber: layoutState.nextLayoutNodeNumber
+        };
+      }
+
       return { changed: false };
     });
 
@@ -2898,6 +3170,7 @@ export function EditorPage() {
   const activeTool = normalizeCanvasTool(activeCanvasTool);
   const selectedPropertiesTab = normalizePropertiesTab(propertiesTab);
   const inspectToolActive = activeTool === CANVAS_TOOL_INSPECT;
+  const moveToolActive = activeTool === CANVAS_TOOL_MOVE;
   const resizeToolActive = activeTool === CANVAS_TOOL_RESIZE;
 
   return (
@@ -2981,6 +3254,13 @@ export function EditorPage() {
               onClick={() => activateCanvasTool(CANVAS_TOOL_SELECT)}
             />
             <EditorToolButton
+              active={moveToolActive}
+              anchor="editor_tool_move"
+              icon={Move}
+              label="Move atoms"
+              onClick={() => activateCanvasTool(CANVAS_TOOL_MOVE)}
+            />
+            <EditorToolButton
               active={inspectToolActive}
               anchor="editor_tool_inspect"
               icon={ScanSearch}
@@ -3012,7 +3292,7 @@ export function EditorPage() {
               currentWindow={previewWindow}
               model={currentModel}
               inspectorActive={inspectToolActive}
-              selectionActive={resizeToolActive}
+              selectionActive={resizeToolActive || moveToolActive}
               inspectorLocked={inspectToolActive ? inspectorLocked : true}
               inspectedAnchor={inspectedAnchor}
               inspectorPreview={inspectorPreview}
@@ -3035,13 +3315,16 @@ export function EditorPage() {
               onLabelTextEditStart={
                 activeTool === CANVAS_TOOL_SELECT ? startLabelTextEdit : undefined
               }
+              onCanvasMoveDragStart={handleCanvasMoveDragStart}
               onResizeCancel={() => setResizeDraft(null)}
               onResizeCommit={commitResizeDraft}
               onResizeDraft={setResizeDraft}
               onWindowLocationChange={updateWindowLocation}
               builderDragActive={Boolean(builderDrag)}
-              builderDragAtom={builderDrag?.kind === "palette" ? builderDrag.atom : null}
+              builderDragAtom={dragAtom(builderDrag)}
+              builderDragSourceId={dragSourceId(builderDrag)}
               builderDropTarget={builderDropTarget}
+              moveMode={moveToolActive}
               resizeMode={resizeToolActive}
               shadowsVisible={showGuiShadows}
             />
@@ -3124,6 +3407,8 @@ export function EditorPage() {
           />
         </aside>
       </div>
+
+      <CanvasMoveDragProxy drag={builderDrag} position={builderDragPosition} />
 
       {exportDrawerOpen ? (
         <ExportDrawer
