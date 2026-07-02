@@ -104,6 +104,76 @@ export function createFactorioPackageOwnership({
   ]);
 }
 
+function ownershipBoundaryName(record) {
+  return `${record.owner}-owned ${record.editable ? "editable" : "read-only"}`;
+}
+
+function ownershipLabel(path, entries) {
+  if (path === FACTORIO_PACKAGE_MANIFEST_ENTRY) {
+    return "package manifest";
+  }
+
+  if (path === entries.design) {
+    return "design entry";
+  }
+
+  if (path === entries.generatedLua) {
+    return "generated Lua entry";
+  }
+
+  if (path === entries.previewRuntime) {
+    return "preview runtime entry";
+  }
+
+  if (path === entries.factorioModInfo) {
+    return "Factorio mod info entry";
+  }
+
+  return "package entry";
+}
+
+function expectedFactorioPackageOwnership(manifest) {
+  return createFactorioPackageOwnership({
+    manifestEntry: FACTORIO_PACKAGE_MANIFEST_ENTRY,
+    designEntry: manifest.entries.design,
+    generatedLuaEntry: manifest.entries.generatedLua,
+    controlEntry: manifest.entries.previewRuntime,
+    infoEntry: manifest.entries.factorioModInfo
+  });
+}
+
+export function factorioPackageOwnershipWarnings(manifest) {
+  const recordsByPath = new Map();
+  const ownership = Array.isArray(manifest.ownership) ? manifest.ownership : [];
+  for (const record of ownership) {
+    if (!recordsByPath.has(record.path)) {
+      recordsByPath.set(record.path, record);
+    }
+  }
+
+  const warnings = [];
+  for (const expected of expectedFactorioPackageOwnership(manifest)) {
+    const actual = recordsByPath.get(expected.path);
+    const label = ownershipLabel(expected.path, manifest.entries);
+    const expectedBoundary = ownershipBoundaryName(expected);
+    if (!actual) {
+      warnings.push(
+        `The package manifest does not declare ${label} ${expected.path} as ${expectedBoundary}; imported the design payload only.`
+      );
+      continue;
+    }
+
+    const actualBoundary = ownershipBoundaryName(actual);
+    if (actualBoundary !== expectedBoundary) {
+      warnings.push(
+        `The package manifest marks ${label} ${expected.path} as ${actualBoundary}, but Labtorio treats it as ${expectedBoundary}; imported the design payload only.`
+      );
+    }
+  }
+
+  return warnings;
+}
+
 export function createFactorioPackageManifest({
   now = new Date(),
   source = DEFAULT_PACKAGE_SOURCE,

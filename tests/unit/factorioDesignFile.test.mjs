@@ -16,6 +16,8 @@ import {
 import {
   FACTORIO_PACKAGE_HOOKS_SCHEMA,
   FACTORIO_PACKAGE_MANIFEST_ENTRY,
+  FACTORIO_PACKAGE_OWNER_USER,
+  createFactorioPackageManifest,
   renderFactorioPackageManifestJson
 } from "../../src/factorioPackageManifest.js";
 import {
@@ -285,6 +287,43 @@ test("parseFactorioDesignFilePackage warns when manifest package entries are mis
   assert.match(result.warnings[0], /missing preview runtime entry control\.lua/);
   assert.match(result.warnings[1], /missing Factorio mod info entry info\.json/);
   assert.match(result.warnings[2], /generated Lua entry gui\.lua differs/);
+});
+
+test("parseFactorioDesignFilePackage warns when ownership metadata is altered", () => {
+  const { content } = createFactorioDesignFileDownload(roughDesignState(), {
+    now: new Date("2026-07-01T12:34:56Z")
+  });
+  const manifest = createFactorioPackageManifest({
+    now: new Date("2026-07-01T12:34:56Z"),
+    designEntry: FACTORIO_DESIGN_FILE_PACKAGE_ENTRY,
+    designSchema: FACTORIO_DESIGN_FILE_CURRENT_SCHEMA
+  });
+  const alteredManifest = {
+    ...manifest,
+    ownership: manifest.ownership
+      .filter((entry) => entry.path !== "control.lua")
+      .map((entry) =>
+        entry.path === "gui.lua"
+          ? { ...entry, owner: FACTORIO_PACKAGE_OWNER_USER, editable: true }
+          : entry
+      )
+  };
+  const zip = zipSync({
+    [`labtorio_gui_preview_0.1.0/${FACTORIO_PACKAGE_MANIFEST_ENTRY}`]: strToU8(
+      `${JSON.stringify(alteredManifest, null, 2)}\n`
+    ),
+    [`labtorio_gui_preview_0.1.0/${FACTORIO_DESIGN_FILE_PACKAGE_ENTRY}`]: strToU8(content),
+    "labtorio_gui_preview_0.1.0/gui.lua": strToU8(renderDesignFileLua(content)),
+    "labtorio_gui_preview_0.1.0/control.lua": strToU8("-- preview runtime"),
+    "labtorio_gui_preview_0.1.0/info.json": strToU8("{}")
+  });
+
+  const result = readFactorioDesignFilePackage(zip);
+
+  assert.equal(result.design.title, "Train Dispatch");
+  assert.equal(result.warnings.length, 2);
+  assert.match(result.warnings[0], /marks generated Lua entry gui\.lua as user-owned editable/);
+  assert.match(result.warnings[1], /does not declare preview runtime entry control\.lua/);
 });
 
 test("parseFactorioDesignFilePackage imports legacy design-only zips with a warning", () => {

@@ -24,6 +24,7 @@ import {
 } from "./factorioBehaviorHooks.js";
 import {
   FACTORIO_PACKAGE_MANIFEST_ENTRY,
+  factorioPackageOwnershipWarnings,
   parseFactorioPackageManifestText
 } from "./factorioPackageManifest.js";
 
@@ -244,7 +245,7 @@ function expectedDesignLuaProjection(design) {
 }
 
 function packageBoundaryWarnings(entries, manifestEntryName, manifest, design) {
-  const warnings = [];
+  const warnings = factorioPackageOwnershipWarnings(manifest);
 
   for (const [entryKey, label] of [
     ["generatedLua", "generated Lua"],

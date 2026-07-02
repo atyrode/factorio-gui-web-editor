@@ -7,7 +7,9 @@ import {
   FACTORIO_PACKAGE_MANIFEST_SCHEMA,
   FACTORIO_PACKAGE_OWNER_GENERATED,
   FACTORIO_PACKAGE_OWNER_TOOL,
+  FACTORIO_PACKAGE_OWNER_USER,
   createFactorioPackageManifest,
+  factorioPackageOwnershipWarnings,
   parseFactorioPackageManifestText,
   renderFactorioPackageManifestJson
 } from "../../src/factorioPackageManifest.js";
@@ -99,6 +101,31 @@ test("parseFactorioPackageManifestText normalizes supported manifests", () => {
     actions: [],
     events: []
   });
+});
+
+test("factorioPackageOwnershipWarnings reports missing or altered ownership boundaries", () => {
+  const manifest = createFactorioPackageManifest({
+    designEntry: "design.labtorio-gui.json",
+    designSchema: "labtorio-gui-design.v0"
+  });
+
+  assert.deepEqual(factorioPackageOwnershipWarnings(manifest), []);
+
+  const alteredManifest = {
+    ...manifest,
+    ownership: manifest.ownership
+      .filter((entry) => entry.path !== "control.lua")
+      .map((entry) =>
+        entry.path === "gui.lua"
+          ? { ...entry, owner: FACTORIO_PACKAGE_OWNER_USER, editable: true }
+          : entry
+      )
+  };
+
+  assert.deepEqual(factorioPackageOwnershipWarnings(alteredManifest), [
+    "The package manifest marks generated Lua entry gui.lua as user-owned editable, but Labtorio treats it as generated-owned read-only; imported the design payload only.",
+    "The package manifest does not declare preview runtime entry control.lua as tool-owned read-only; imported the design payload only."
+  ]);
 });
 
 test("parseFactorioPackageManifestText rejects invalid manifests", () => {

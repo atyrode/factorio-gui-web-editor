@@ -75,11 +75,15 @@ hook schema versions and stale manifest hook references that point at missing
 GUI element ids. The manifest `model.designSchema` must also match the embedded
 design-file schema. If a compatible package has valid manifest hooks but an
 older design payload without hooks, import preserves the manifest hook metadata
-and reports that compatibility warning. Import also warns when the manifest
-names package files that are missing, or when `gui.lua` no longer matches the
-Lua projection generated from the embedded design. In those cases the design
-payload remains the source of truth and edited generated Lua is ignored for
-import.
+and reports that compatibility warning. Import also checks the ownership block:
+the manifest and design payload are tool-owned read-only metadata, `gui.lua` is
+generated read-only output, and the preview wrapper files are tool-owned
+read-only preview files. If a package omits those declarations or marks a
+canonical generated file as user-editable, the editor reports a warning and
+still restores the design payload. Import also warns when the manifest names
+package files that are missing, or when `gui.lua` no longer matches the Lua
+projection generated from the embedded design. In those cases the design payload
+remains the source of truth and edited generated Lua is ignored for import.
 
 The generated mod uses Factorio `2.0` metadata and depends only on `base`. It
 does not include Factorio images, Wube CSS, bundled examples, or any generated
@@ -108,9 +112,12 @@ Design-only zips from older exports can still be imported with a warning, but
 manifest-backed packages are the supported boundary. Manifest-backed packages
 with edited generated Lua can still restore the design, but the editor reports
 the mismatch so the operator knows the shipped projection drifted from the
-canonical model. This export does not automate Factorio launch, screenshot
-capture, pixel comparison, visual acceptance, or Lua behavior generation. Those
-remain future parity-harness and runtime-integration work.
+canonical model. Manifest-backed packages with altered ownership metadata can
+also restore the design, but the warnings mean the package no longer cleanly
+documents the tool-owned/generated boundary. This export does not automate
+Factorio launch, screenshot capture, pixel comparison, visual acceptance, or Lua
+behavior generation. Those remain future parity-harness and runtime-integration
+work.
 
 If a browser/in-game difference appears, treat the generated mod as evidence for
 the model-to-Lua path and inspect whether the mismatch comes from browser
