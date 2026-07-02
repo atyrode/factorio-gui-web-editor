@@ -72,9 +72,14 @@ for experiments, but those changes are generated-code edits and are not
 imported back into the editor. The editable source of truth remains the design
 payload referenced by the package manifest. Imported packages reject unsupported
 hook schema versions and stale manifest hook references that point at missing
-GUI element ids. If a compatible package has valid manifest hooks but an older
-design payload without hooks, import preserves the manifest hook metadata and
-reports that compatibility warning.
+GUI element ids. The manifest `model.designSchema` must also match the embedded
+design-file schema. If a compatible package has valid manifest hooks but an
+older design payload without hooks, import preserves the manifest hook metadata
+and reports that compatibility warning. Import also warns when the manifest
+names package files that are missing, or when `gui.lua` no longer matches the
+Lua projection generated from the embedded design. In those cases the design
+payload remains the source of truth and edited generated Lua is ignored for
+import.
 
 The generated mod uses Factorio `2.0` metadata and depends only on `base`. It
 does not include Factorio images, Wube CSS, bundled examples, or any generated
@@ -100,10 +105,12 @@ in-game inspection. The embedded design and manifest files are inert as far as
 Factorio is concerned; they are not read by `control.lua`, and the editor
 imports the package manifest/design JSON rather than parsing generated Lua.
 Design-only zips from older exports can still be imported with a warning, but
-manifest-backed packages are the supported boundary. This export does not
-automate Factorio launch, screenshot capture, pixel comparison, visual
-acceptance, or Lua behavior generation. Those remain future parity-harness and
-runtime-integration work.
+manifest-backed packages are the supported boundary. Manifest-backed packages
+with edited generated Lua can still restore the design, but the editor reports
+the mismatch so the operator knows the shipped projection drifted from the
+canonical model. This export does not automate Factorio launch, screenshot
+capture, pixel comparison, visual acceptance, or Lua behavior generation. Those
+remain future parity-harness and runtime-integration work.
 
 If a browser/in-game difference appears, treat the generated mod as evidence for
 the model-to-Lua path and inspect whether the mismatch comes from browser

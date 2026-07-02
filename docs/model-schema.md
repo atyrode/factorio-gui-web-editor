@@ -201,11 +201,14 @@ metadata, and a copy of normalized hook/action metadata. Hook actions store a
 stable snake_case `id`, a target `elementId`, a supported Factorio GUI `event`,
 an owner, and optional operator-facing text. Manifest events are derived route
 metadata. Unsupported hook schemas are rejected, and manifest hook references
-must point at GUI element ids that exist in the restored design. This format is
-intentionally not a decompiler for arbitrary Factorio Lua. Existing mods that
-want round-trip editing should store or provide this tool-authored design
-payload instead of expecting the editor to recover intent from imperative Lua
-code.
+must point at GUI element ids that exist in the restored design. The manifest
+design schema must match the embedded design-file schema. Missing manifest
+entries and generated Lua that no longer matches the model projection are
+reported as package warnings; import still restores the canonical design
+payload and ignores generated Lua. This format is intentionally not a
+decompiler for arbitrary Factorio Lua. Existing mods that want round-trip
+editing should store or provide this tool-authored design payload instead of
+expecting the editor to recover intent from imperative Lua code.
 
 Legacy cached windows normalize to an empty `layoutChildren` array with
 `nextLayoutNodeNumber: 1`. Existing Frame and Horizontal Flow specs keep their
