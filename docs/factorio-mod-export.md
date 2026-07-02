@@ -102,6 +102,45 @@ runtime artifacts in this repository.
 Useful graphical checks remain Factorio-side: `Ctrl+F6` for the GUI style
 inspector, `Ctrl+F5` for bounding boxes, and `Ctrl+F7` for shadows.
 
+## Runtime GUI/Style Dump
+
+The preview mod also writes a script-visible GUI dump after it rebuilds the
+preview window. Factorio writes the JSON file under the local
+`script-output/labtorio-gui-runtime-dumps/` directory:
+
+```text
+labtorio-gui-runtime-dumps/
+`- player-<index>.json
+```
+
+The dump uses schema `labtorio-gui-runtime-dump.v0` and captures the generated
+root GUI tree for that player. Each element records script-visible facts where
+Factorio exposes them: `type`, `name`, `caption`, `direction`, `enabled`,
+`visible`, `ignored_by_interaction`, `tags`, ordered `children`, assigned
+`style_name`, and a whitelisted `style` object. The style object includes
+readable `LuaStyle` fields relevant to the current editor model, including
+style `name`, width/height, min/max size, padding, margins, flow spacing,
+alignment, stretch/squash flags, and `use_header_filler`.
+
+The dump is refreshed automatically during preview GUI rebuilds. It can also be
+refreshed manually from Factorio with:
+
+```text
+/labtorio-dump-gui
+```
+
+Use this JSON as repeatable runtime evidence for the generated element tree,
+stable names, tags, assigned style names, and readable style assignments. Keep
+raw runtime dumps out of git; if a dump needs to be copied into the repository
+temporarily for local comparison, use `.cache/factorio-runtime-dumps/`, which is
+ignored.
+
+This dump does not prove rendered pixels. Factorio's runtime API can expose many
+`LuaGuiElement` and `LuaStyle` fields, but it does not replace graphical
+inspection. Continue using `Ctrl+F6`, `Ctrl+F5`, and `Ctrl+F7` captures for
+style-inspector overlays, rendered size/content/clip boxes, shadows, hover
+geometry, and final visual parity.
+
 ## Limits
 
 This export only proves that the current shared model can be wrapped quickly for
@@ -114,10 +153,10 @@ with edited generated Lua can still restore the design, but the editor reports
 the mismatch so the operator knows the shipped projection drifted from the
 canonical model. Manifest-backed packages with altered ownership metadata can
 also restore the design, but the warnings mean the package no longer cleanly
-documents the tool-owned/generated boundary. This export does not automate
-Factorio launch, screenshot capture, pixel comparison, visual acceptance, or Lua
-behavior generation. Those remain future parity-harness and runtime-integration
-work.
+documents the tool-owned/generated boundary. Runtime dumps are script-visible
+evidence only; this export does not automate Factorio launch, screenshot
+capture, pixel comparison, visual acceptance, or Lua behavior generation. Those
+remain future parity-harness and runtime-integration work.
 
 If a browser/in-game difference appears, treat the generated mod as evidence for
 the model-to-Lua path and inspect whether the mismatch comes from browser

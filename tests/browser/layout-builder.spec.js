@@ -2277,6 +2277,9 @@ test.describe("Layout builder canvas preview", () => {
     expect(packageManifest.entries.design).toBe(FACTORIO_PREVIEW_MOD_DESIGN_FILENAME);
     expect(packageManifest.hooks.schema).toBe("labtorio-gui-hooks.v0");
     expect(controlLua).toContain('local build_gui = require("gui")');
+    expect(controlLua).toContain('local RUNTIME_DUMP_SCHEMA = "labtorio-gui-runtime-dump.v0"');
+    expect(controlLua).toContain("helpers.write_file(");
+    expect(controlLua).toContain('commands.add_command("labtorio-dump-gui"');
     expect(controlLua).toContain("defines.events.on_player_created");
     expect(controlLua).toContain("defines.events.on_player_joined_game");
     expect(guiLua).toContain('caption = "Machin truc lab"');

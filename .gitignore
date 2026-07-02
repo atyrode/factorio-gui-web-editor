@@ -1,5 +1,7 @@
 .DS_Store
 .cache/factorio-style-catalog/
+.cache/factorio-runtime-dumps/
+labtorio-gui-runtime-dumps/
 node_modules/
 .vite-cache/
 dist/
