@@ -338,9 +338,11 @@ paste.
   size, Lua variable name, and export order move together.
 - The active Move source is omitted from the rendered layout while dragging so
   placement previews are computed against the post-removal sibling set.
-- The native drag image for a canvas Move uses the same compact component-button
-  shape as the Builder palette, keeping the grabbed atom type visible while the
-  source is omitted from the canvas.
+- The canvas Move drag proxy uses the same compact component-button shape as
+  the Builder palette, keeping the grabbed atom type visible while the source is
+  omitted from the canvas.
+- Container atoms expose compact Move-mode handles, so a Frame or Flow can be
+  detached as a subtree even when its children fill the visible body.
 - Removing a row removes its subtree in this slice.
 
 ## Resize Rules

@@ -104,11 +104,19 @@ const NESTED_TREE_STATE = {
 const CANVAS_MOVE_STATE = {
   ...ONE_FRAME_STATE,
   showLuaOutput: true,
+  windowSize: { width: 760, height: 450 },
   currentWindow: {
     ...ONE_FRAME_STATE.currentWindow,
+    size: { width: 760, height: 450 },
     layoutChildren: [
       {
         id: "gui_frame_1",
+        atom: "frame",
+        styleVariant: "inside-deep-frame",
+        children: []
+      },
+      {
+        id: "gui_frame_5",
         atom: "frame",
         styleVariant: "inside-deep-frame",
         children: [
@@ -133,12 +141,6 @@ const CANVAS_MOVE_STATE = {
             ]
           }
         ]
-      },
-      {
-        id: "gui_frame_5",
-        atom: "frame",
-        styleVariant: "inside-deep-frame",
-        children: []
       }
     ],
     nextLayoutNodeNumber: 6,
@@ -437,121 +439,113 @@ async function dropActiveNativePalette(page, targetSelector, position = {}) {
   }, { targetSelector, position });
 }
 
-async function startNativeCanvasMoveDrag(page, sourceAnchor) {
+async function startCanvasMoveDrag(page, sourceAnchor) {
   const source = page.locator(`[data-anchor="${sourceAnchor}"]`);
   await expect(source).toBeVisible();
   await expect(source).toHaveAttribute("data-fx-move-draggable", "true");
 
-  await page.evaluate(({ sourceAnchor }) => {
+  const startPoint = await page.evaluate(({ sourceAnchor }) => {
     const source = document.querySelector(`[data-anchor="${sourceAnchor}"]`);
     if (!source) {
       throw new Error(`Missing canvas move source: ${sourceAnchor}`);
     }
 
-    const dataTransfer = new DataTransfer();
-    const sourceRect = source.getBoundingClientRect();
-    window.__layoutBuilderCanvasMoveDrag = { dataTransfer, source };
+    const rect = source.getBoundingClientRect();
+    const preferredPoint = {
+      x: rect.left + rect.width / 2,
+      y: rect.top + rect.height / 2
+    };
 
-    source.dispatchEvent(new DragEvent("dragstart", {
-      bubbles: true,
-      cancelable: true,
-      clientX: sourceRect.left + sourceRect.width / 2,
-      clientY: sourceRect.top + sourceRect.height / 2,
-      dataTransfer
-    }));
+    function topMoveSourceAt(point) {
+      return document
+        .elementsFromPoint(point.x, point.y)
+        .find((element) => element.matches?.("[data-fx-move-source-id]"));
+    }
+
+    if (topMoveSourceAt(preferredPoint)?.dataset.fxMoveSourceId === sourceAnchor) {
+      return preferredPoint;
+    }
+
+    for (let y = 2; y < rect.height; y += 4) {
+      for (let x = 2; x < rect.width; x += 4) {
+        const candidate = { x: rect.left + x, y: rect.top + y };
+        if (topMoveSourceAt(candidate)?.dataset.fxMoveSourceId === sourceAnchor) {
+          return candidate;
+        }
+      }
+    }
+
+    throw new Error(`No reachable canvas move source point for ${sourceAnchor}`);
   }, { sourceAnchor });
 
+  await page.mouse.move(startPoint.x, startPoint.y);
+  await page.mouse.down();
+  await page.mouse.move(startPoint.x + 32, startPoint.y + 20);
   await expect(page.locator(`[data-anchor="${sourceAnchor}"]`)).toHaveCount(0);
+  await expect(page.locator('[data-anchor="canvas_move_drag_proxy"]')).toBeVisible();
 }
 
-async function dragActiveNativeCanvasMoveOver(page, targetSelector, position = {}) {
-  await page.locator(targetSelector).waitFor({ state: "visible" });
-
-  await page.evaluate(({ targetSelector, position }) => {
-    const drag = window.__layoutBuilderCanvasMoveDrag;
+async function dragActiveCanvasMoveOver(page, targetSelector, position = {}) {
+  const target = page.locator(targetSelector);
+  await target.waitFor({ state: "visible" });
+  const point = await page.evaluate(({ targetSelector, position }) => {
     const target = document.querySelector(targetSelector);
-    if (!drag?.dataTransfer || !target) {
-      throw new Error(`Missing active canvas move or target: ${targetSelector}`);
+    if (!target) {
+      throw new Error(`Missing canvas move target: ${targetSelector}`);
     }
 
     const rect = target.getBoundingClientRect();
-    const clientX = rect.left + (position.x ?? rect.width / 2);
-    const clientY = rect.top + (position.y ?? rect.height / 2);
+    const preferredPoint = {
+      x: rect.left + (position.x ?? rect.width / 2),
+      y: rect.top + (position.y ?? rect.height / 2)
+    };
 
-    for (const type of ["dragenter", "dragover"]) {
-      target.dispatchEvent(new DragEvent(type, {
-        bubbles: true,
-        cancelable: true,
-        clientX,
-        clientY,
-        dataTransfer: drag.dataTransfer
-      }));
+    function topDropTargetAt(point) {
+      return document
+        .elementsFromPoint(point.x, point.y)
+        .find((element) => element.matches?.("[data-fx-drop-parent-id][data-fx-drop-index]"));
     }
+
+    if (topDropTargetAt(preferredPoint) === target) {
+      return preferredPoint;
+    }
+
+    for (let y = 2; y < rect.height; y += 4) {
+      for (let x = 2; x < rect.width; x += 4) {
+        const candidate = { x: rect.left + x, y: rect.top + y };
+        if (topDropTargetAt(candidate) === target) {
+          return candidate;
+        }
+      }
+    }
+
+    throw new Error(`No reachable canvas move drop target point for ${targetSelector}`);
   }, { targetSelector, position });
+
+  await page.mouse.move(point.x, point.y);
 }
 
-async function dropActiveNativeCanvasMove(page, targetSelector, position = {}) {
-  await page.locator(targetSelector).waitFor({ state: "visible" });
-
-  await page.evaluate(({ targetSelector, position }) => {
-    const drag = window.__layoutBuilderCanvasMoveDrag;
-    const target = document.querySelector(targetSelector);
-    if (!drag?.dataTransfer || !target) {
-      throw new Error(`Missing active canvas move or target: ${targetSelector}`);
-    }
-
-    const rect = target.getBoundingClientRect();
-    const clientX = rect.left + (position.x ?? rect.width / 2);
-    const clientY = rect.top + (position.y ?? rect.height / 2);
-
-    target.dispatchEvent(new DragEvent("drop", {
-      bubbles: true,
-      cancelable: true,
-      clientX,
-      clientY,
-      dataTransfer: drag.dataTransfer
-    }));
-    drag.source.dispatchEvent(new DragEvent("dragend", {
-      bubbles: true,
-      cancelable: true,
-      clientX,
-      clientY,
-      dataTransfer: drag.dataTransfer
-    }));
-    window.dispatchEvent(new DragEvent("dragend", {
-      bubbles: true,
-      cancelable: true,
-      clientX,
-      clientY,
-      dataTransfer: drag.dataTransfer
-    }));
-    delete window.__layoutBuilderCanvasMoveDrag;
-  }, { targetSelector, position });
+async function moveActiveCanvasMoveOverElement(page, targetSelector, position = {}) {
+  const target = page.locator(targetSelector);
+  await target.waitFor({ state: "visible" });
+  const box = await target.boundingBox();
+  expect(box).not.toBeNull();
+  await page.mouse.move(
+    box.x + (position.x ?? box.width / 2),
+    box.y + (position.y ?? box.height / 2)
+  );
 }
 
-async function dropDetachedNativeCanvasMove(page, targetSelector, position = {}) {
-  await page.locator(targetSelector).waitFor({ state: "visible" });
+async function dropActiveCanvasMove(page, targetSelector, position = {}) {
+  await dragActiveCanvasMoveOver(page, targetSelector, position);
+  await page.mouse.up();
+  await expect(page.locator('[data-anchor="canvas_move_drag_proxy"]')).toHaveCount(0);
+}
 
-  await page.evaluate(({ targetSelector, position }) => {
-    const drag = window.__layoutBuilderCanvasMoveDrag;
-    const target = document.querySelector(targetSelector);
-    if (!drag?.dataTransfer || !target) {
-      throw new Error(`Missing active detached canvas move or target: ${targetSelector}`);
-    }
-
-    const rect = target.getBoundingClientRect();
-    const clientX = rect.left + (position.x ?? rect.width / 2);
-    const clientY = rect.top + (position.y ?? rect.height / 2);
-
-    target.dispatchEvent(new DragEvent("drop", {
-      bubbles: true,
-      cancelable: true,
-      clientX,
-      clientY,
-      dataTransfer: drag.dataTransfer
-    }));
-    delete window.__layoutBuilderCanvasMoveDrag;
-  }, { targetSelector, position });
+async function dropDetachedCanvasMove(page, targetSelector, position = {}) {
+  await moveActiveCanvasMoveOverElement(page, targetSelector, position);
+  await page.mouse.up();
+  await expect(page.locator('[data-anchor="canvas_move_drag_proxy"]')).toHaveCount(0);
 }
 
 async function dragPaletteToBodyStart(page) {
@@ -719,8 +713,7 @@ async function dropPaletteTileOverTreeRow(page, paletteAnchor, targetId) {
 async function endNativeDrag(page) {
   await page.evaluate(() => {
     const drag = window.__layoutBuilderNativeDrag ??
-      window.__layoutBuilderTreeDrag ??
-      window.__layoutBuilderCanvasMoveDrag;
+      window.__layoutBuilderTreeDrag;
     const dataTransfer = drag?.dataTransfer ?? new DataTransfer();
     const source = drag?.source ?? window;
     source.dispatchEvent(new DragEvent("dragend", {
@@ -735,7 +728,6 @@ async function endNativeDrag(page) {
     }));
     delete window.__layoutBuilderNativeDrag;
     delete window.__layoutBuilderTreeDrag;
-    delete window.__layoutBuilderCanvasMoveDrag;
   });
 }
 
@@ -1369,7 +1361,11 @@ test.describe("Layout builder canvas preview", () => {
   });
 
   test("Move tool repositions authored atoms on the canvas", async ({ page }) => {
-    await seedEditorState(page, CANVAS_MOVE_STATE);
+    await seedEditorState(page, {
+      ...CANVAS_MOVE_STATE,
+      showLuaOutput: false,
+      exportDrawerOpen: false
+    });
 
     await page.locator('[data-anchor="editor_tool_move"]').click();
     await expect(page.locator('[data-anchor="editor_tool_move"]')).toHaveAttribute(
@@ -1385,8 +1381,10 @@ test.describe("Layout builder canvas preview", () => {
     await expect(page.locator('[data-anchor="gui_filler_4"]'))
       .toHaveAttribute("data-fx-move-draggable", "true");
 
-    await startNativeCanvasMoveDrag(page, "gui_frame_5");
-    await dropDetachedNativeCanvasMove(page, '[data-anchor="editor_canvas"]');
+    await startCanvasMoveDrag(page, "gui_frame_5");
+    await expect(page.locator('[data-anchor="canvas_move_drag_proxy"]')).toContainText("Frame");
+    await expect(page.locator('[data-anchor="canvas_move_drag_proxy"]')).toContainText("frame");
+    await dropDetachedCanvasMove(page, '[data-anchor="editor_command_bar"]');
     await expect(page.locator('[data-anchor="gui_frame_5"]')).toBeVisible();
     let state = await readStoredEditorState(page);
     expect(state.currentWindow.layoutChildren.map((node) => node.id)).toEqual([
@@ -1394,21 +1392,22 @@ test.describe("Layout builder canvas preview", () => {
       "gui_frame_5"
     ]);
 
-    await startNativeCanvasMoveDrag(page, "gui_frame_5");
+    await startCanvasMoveDrag(page, "gui_frame_5");
+    await expect(page.locator('[data-anchor="gui_horizontal_flow_2"]')).toHaveCount(0);
     await expect(page.locator('[data-anchor="gui_window_body"] > [data-anchor="gui_frame_1"]'))
       .toHaveCount(1);
-    await dragActiveNativeCanvasMoveOver(
+    await dragActiveCanvasMoveOver(
       page,
       '[data-anchor="gui_window_body"] > .fx-gui-flow-drop-target.is-start-edge',
-      { x: 8 }
+      { x: 8, y: 8 }
     );
     await expect(
       page.locator('[data-anchor="gui_window_body"] > .fx-gui-flow-drop-preview-slot')
     ).toHaveCount(1);
-    await dropActiveNativeCanvasMove(
+    await dropActiveCanvasMove(
       page,
       '[data-anchor="gui_window_body"] > .fx-gui-flow-drop-target.is-start-edge',
-      { x: 8 }
+      { x: 8, y: 8 }
     );
 
     state = await readStoredEditorState(page);
@@ -1417,21 +1416,21 @@ test.describe("Layout builder canvas preview", () => {
       "gui_frame_1"
     ]);
 
-    await startNativeCanvasMoveDrag(page, "gui_frame_5");
+    await startCanvasMoveDrag(page, "gui_frame_5");
     await expect(page.locator('[data-anchor="gui_window_body"] > [data-anchor="gui_frame_1"]'))
       .toHaveCount(1);
-    await dragActiveNativeCanvasMoveOver(
+    await dragActiveCanvasMoveOver(
       page,
       '[data-anchor="gui_window_body"] > .fx-gui-flow-drop-target.is-end-edge',
-      { x: 24 }
+      { x: 24, y: 8 }
     );
     await expect(
       page.locator('[data-anchor="gui_window_body"] > .fx-gui-flow-drop-preview-slot')
     ).toHaveCount(1);
-    await dropActiveNativeCanvasMove(
+    await dropActiveCanvasMove(
       page,
       '[data-anchor="gui_window_body"] > .fx-gui-flow-drop-target.is-end-edge',
-      { x: 24 }
+      { x: 24, y: 8 }
     );
 
     state = await readStoredEditorState(page);
@@ -1440,25 +1439,27 @@ test.describe("Layout builder canvas preview", () => {
       "gui_frame_5"
     ]);
 
-    await startNativeCanvasMoveDrag(page, "gui_horizontal_flow_2");
+    await startCanvasMoveDrag(page, "gui_horizontal_flow_2");
+    await expect(page.locator('[data-anchor="canvas_move_drag_proxy"]'))
+      .toContainText("Horizontal Flow");
     await expect(page.locator('[data-anchor="gui_horizontal_flow_2"]')).toHaveCount(0);
     await expect(page.locator('[data-anchor="gui_label_3"]')).toHaveCount(0);
     await expect(page.locator('[data-anchor="gui_filler_4"]')).toHaveCount(0);
-    await dragActiveNativeCanvasMoveOver(
+    await dragActiveCanvasMoveOver(
       page,
-      '[data-anchor="gui_frame_5"] > .fx-gui-flow-drop-target.is-empty-parent',
+      '[data-anchor="gui_frame_1"] > .fx-gui-flow-drop-target.is-empty-parent',
       { x: 8, y: 8 }
     );
-    await expect(page.locator('[data-anchor="gui_frame_5"] > .fx-gui-flow-drop-preview-slot'))
+    await expect(page.locator('[data-anchor="gui_frame_1"] > .fx-gui-flow-drop-preview-slot'))
       .toHaveCount(1);
-    await dropActiveNativeCanvasMove(
+    await dropActiveCanvasMove(
       page,
-      '[data-anchor="gui_frame_5"] > .fx-gui-flow-drop-target.is-empty-parent',
+      '[data-anchor="gui_frame_1"] > .fx-gui-flow-drop-target.is-empty-parent',
       { x: 8, y: 8 }
     );
 
     await expect(
-      page.locator('[data-anchor="gui_frame_5"] > [data-anchor="gui_horizontal_flow_2"]')
+      page.locator('[data-anchor="gui_frame_1"] > [data-anchor="gui_horizontal_flow_2"]')
     ).toHaveCount(1);
     await expect(
       page.locator('[data-anchor="gui_horizontal_flow_2"] > [data-anchor="gui_label_3"]')
@@ -1467,37 +1468,37 @@ test.describe("Layout builder canvas preview", () => {
       page.locator('[data-anchor="gui_horizontal_flow_2"] > [data-anchor="gui_filler_4"]')
     ).toHaveCount(1);
 
-    await startNativeCanvasMoveDrag(page, "gui_frame_5");
+    await startCanvasMoveDrag(page, "gui_frame_1");
     await expect(page.locator('[data-anchor="gui_horizontal_flow_2"]')).toHaveCount(0);
     await page.keyboard.press("Escape");
     await expect(
-      page.locator('[data-anchor="gui_frame_5"] > [data-anchor="gui_horizontal_flow_2"]')
+      page.locator('[data-anchor="gui_frame_1"] > [data-anchor="gui_horizontal_flow_2"]')
     ).toHaveCount(1);
 
-    await startNativeCanvasMoveDrag(page, "gui_label_3");
-    await dragActiveNativeCanvasMoveOver(
+    await startCanvasMoveDrag(page, "gui_label_3");
+    await dragActiveCanvasMoveOver(
       page,
       '[data-anchor="gui_window_body"] > .fx-gui-flow-drop-target.is-start-edge',
-      { x: 8 }
+      { x: 8, y: 8 }
     );
-    await dropActiveNativeCanvasMove(
+    await dropActiveCanvasMove(
       page,
       '[data-anchor="gui_window_body"] > .fx-gui-flow-drop-target.is-start-edge',
-      { x: 8 }
+      { x: 8, y: 8 }
     );
     await expect(page.locator('[data-anchor="gui_window_body"] > [data-anchor="gui_label_3"]'))
       .toHaveCount(1);
 
-    await startNativeCanvasMoveDrag(page, "gui_filler_4");
-    await dragActiveNativeCanvasMoveOver(
+    await startCanvasMoveDrag(page, "gui_filler_4");
+    await dragActiveCanvasMoveOver(
       page,
       '[data-anchor="gui_window_body"] > .fx-gui-flow-drop-target.is-end-edge',
-      { x: 24 }
+      { x: 24, y: 8 }
     );
-    await dropActiveNativeCanvasMove(
+    await dropActiveCanvasMove(
       page,
       '[data-anchor="gui_window_body"] > .fx-gui-flow-drop-target.is-end-edge',
-      { x: 24 }
+      { x: 24, y: 8 }
     );
     await expect(page.locator('[data-anchor="gui_window_body"] > [data-anchor="gui_filler_4"]'))
       .toHaveCount(1);
@@ -1509,12 +1510,13 @@ test.describe("Layout builder canvas preview", () => {
       "gui_frame_5",
       "gui_filler_4"
     ]);
-    expect(state.currentWindow.layoutChildren[2].children[0].id)
+    expect(state.currentWindow.layoutChildren[1].children[0].id)
       .toBe("gui_horizontal_flow_2");
-    expect(state.currentWindow.layoutChildren[2].children[0].children).toEqual([]);
+    expect(state.currentWindow.layoutChildren[1].children[0].children).toEqual([]);
     expect(state.currentWindow.luaVariableNames.gui_label_3).toBe("dispatch_label");
     expect(state.inspectedAnchor).toBe("gui_filler_4");
 
+    await page.locator('[data-anchor="editor_export_toggle"]').click();
     const luaOutput = await page.locator(".fx-editor-output__code code").textContent();
     expect(luaOutput).toContain("local dispatch_label = gui_window_body.add{");
     expect(luaOutput.indexOf("local dispatch_label = gui_window_body.add{"))
