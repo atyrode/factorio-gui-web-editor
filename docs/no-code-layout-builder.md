@@ -201,10 +201,11 @@ The same import control also accepts a compatible zip package when
 `gui.lua` is checked against the design projection but ignored as an import
 source. Design-only zips remain importable as a legacy fallback, but the UI
 reports that the package manifest is missing. Manifest-backed packages warn if
-declared files are missing or if generated Lua has drifted from the embedded
-design. Valid `labtorio-gui-hooks.v0` metadata is model data: it round-trips
-with the design and package manifest, while Lua behavior implementation remains
-user-owned and outside the generated GUI skeleton.
+declared files are missing, if canonical ownership metadata is missing or
+altered, or if generated Lua has drifted from the embedded design. Valid
+`labtorio-gui-hooks.v0` metadata is model data: it round-trips with the design
+and package manifest, while Lua behavior implementation remains user-owned and
+outside the generated GUI skeleton.
 
 The model hydrates these specs into Factorio nodes only when rendering,
 inspecting, or exporting. `bodyDirection` selects the generated
