@@ -168,14 +168,23 @@ Headless Factorio cannot expose these hover/visual overlays because it does not
 render GUI surfaces. Captured style-inspector notes should become local tokens,
 component constraints, or fixture comments before implementation.
 
-A companion mod can still automate part of this workflow in graphical Factorio.
-For script-owned GUI elements, it can dump the script-visible `LuaGuiElement`
-tree and readable `LuaStyle` fields to JSON. Use that for repeatable checks of
-element names, style names, declared dimensions, spacing, padding, alignment,
-and stretch/squash flags. Keep manual `Ctrl+F6` captures for renderer-computed
-values that the mod API does not expose, such as content size, clip size, size
-before stretching, relative hover coordinates, and the inspector's derived-style
-explanation.
+The preview mod now automates part of this workflow in graphical Factorio. For
+the script-owned preview GUI, `control.lua` writes
+`script-output/labtorio-gui-runtime-dumps/player-<index>.json` using
+`helpers.write_file` and `helpers.table_to_json`. The dump schema is
+`labtorio-gui-runtime-dump.v0`. It captures the script-visible
+`LuaGuiElement` tree and readable `LuaStyle` fields for repeatable checks of
+element type, name, caption, ordered children, tags, assigned style name,
+declared dimensions, spacing, padding, alignment, and stretch/squash flags. The
+manual `/labtorio-dump-gui` command rebuilds the preview GUI and refreshes the
+dump. Keep raw runtime dumps out of git; copy any local comparison artifacts
+under ignored `.cache/factorio-runtime-dumps/`.
+
+Keep manual `Ctrl+F6` captures for renderer-computed values that the mod API
+does not expose, such as content size, clip size, size before stretching,
+relative hover coordinates, and the inspector's derived-style explanation.
+`Ctrl+F5` and `Ctrl+F7` captures are still required for bounding boxes and
+shadow-disabled visual evidence.
 
 `JanSharp/FactorioGUIEditor` was inspected as a possible existing resource. It
 is an in-game Factorio GUI editor prototype with unreleased dependencies, not a

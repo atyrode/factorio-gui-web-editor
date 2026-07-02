@@ -988,6 +988,8 @@ assert.ok(styleSourcesDoc.includes("github.com/wube/factorio-data"));
 assert.ok(styleSourcesDoc.includes("`subheader_caption_label`"));
 assert.ok(styleSourcesDoc.includes("Remaining Label evidence needed"));
 assert.ok(styleSourcesDoc.includes("`Ctrl+F6` rows for plain `label`"));
+assert.ok(styleSourcesDoc.includes("`labtorio-gui-runtime-dump.v0`"));
+assert.ok(styleSourcesDoc.includes("script-output/labtorio-gui-runtime-dumps"));
 const atomSpecsDoc = readFileSync(
   new URL("../docs/atom-specs.md", import.meta.url),
   "utf8"
@@ -1010,6 +1012,16 @@ assert.ok(
 );
 assert.ok(modFiles["control.lua"].includes("defines.events.on_player_created"));
 assert.ok(modFiles["control.lua"].includes("defines.events.on_player_joined_game"));
+assert.ok(modFiles["control.lua"].includes('local RUNTIME_DUMP_SCHEMA = "labtorio-gui-runtime-dump.v0"'));
+assert.ok(modFiles["control.lua"].includes('local RUNTIME_DUMP_DIR = "labtorio-gui-runtime-dumps"'));
+assert.ok(modFiles["control.lua"].includes("helpers.write_file("));
+assert.ok(modFiles["control.lua"].includes("helpers.table_to_json(dump)"));
+assert.ok(modFiles["control.lua"].includes('commands.add_command("labtorio-dump-gui"'));
+assert.ok(modFiles["control.lua"].includes('"type"'));
+assert.ok(modFiles["control.lua"].includes('"caption"'));
+assert.ok(modFiles["control.lua"].includes('"tags"'));
+assert.ok(modFiles["control.lua"].includes('"minimal_width"'));
+assert.ok(modFiles["control.lua"].includes('"horizontally_stretchable"'));
 
 const modZip = createFactorioModZipData(model);
 assert.deepEqual(modZip, createFactorioModZipData(model));
