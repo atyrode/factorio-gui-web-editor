@@ -1131,6 +1131,30 @@ function dragSourceId(drag) {
   return typeof drag?.sourceId === "string" ? drag.sourceId : null;
 }
 
+function setCanvasMoveDragImage(dataTransfer, atom) {
+  if (!dataTransfer?.setDragImage || typeof document === "undefined") {
+    return;
+  }
+
+  const dragImage = document.createElement("button");
+  dragImage.type = "button";
+  dragImage.className = "fx-builder-palette__item fx-builder-palette__drag-image is-dragging";
+  dragImage.setAttribute("aria-hidden", "true");
+  dragImage.tabIndex = -1;
+
+  const label = document.createElement("span");
+  label.textContent = builderAtomLabel(atom);
+  const code = document.createElement("code");
+  code.textContent = builderAtomCode(atom);
+  dragImage.append(label, code);
+  document.body.append(dragImage);
+
+  dataTransfer.setDragImage(dragImage, 24, 18);
+  window.requestAnimationFrame(() => {
+    dragImage.remove();
+  });
+}
+
 const LAYOUT_SETTING_FIELDS = Object.freeze([
   {
     key: "horizontalFlowSpacing",
@@ -2624,8 +2648,14 @@ export function EditorPage() {
       }
     }
 
+    function handleBuilderDragEnd() {
+      clearBuilderDrag();
+    }
+
+    window.addEventListener("dragend", handleBuilderDragEnd, true);
     window.addEventListener("keydown", handleBuilderDragCancel);
     return () => {
+      window.removeEventListener("dragend", handleBuilderDragEnd, true);
       window.removeEventListener("keydown", handleBuilderDragCancel);
     };
   }, [builderDrag]);
@@ -2653,12 +2683,21 @@ export function EditorPage() {
       return null;
     }
 
+    const sourceId = dragSourceId(drag);
+    const sourceMatch = sourceId ? findLayoutNode(layoutChildren, sourceId) : null;
+    const sourceInTargetParent = sourceMatch?.parentId === target.parentId;
+    const visibleChildCount = sourceInTargetParent
+      ? Math.max(0, parentChildren.length - 1)
+      : parentChildren.length;
     const index = Math.min(
       Math.max(0, Math.round(Number(target.index) || 0)),
-      parentChildren.length
+      visibleChildCount
     );
+    const layoutIndex = sourceInTargetParent && sourceMatch.index < index
+      ? index + 1
+      : index;
 
-    return { parentId: target.parentId, index, surface: target.surface };
+    return { parentId: target.parentId, index, layoutIndex, surface: target.surface };
   }
 
   function updateBuilderDropTarget(target, drag = builderDrag) {
@@ -2713,6 +2752,7 @@ export function EditorPage() {
         atom: match.node.atom ?? atom
       };
 
+    setCanvasMoveDragImage(event?.dataTransfer, drag.atom);
     setResizeDraft(null);
     setLabelTextEditingId(null);
     setBuilderDrag(drag);
@@ -2880,7 +2920,7 @@ export function EditorPage() {
           layoutState.layoutChildren,
           drag.sourceId,
           currentTarget.parentId,
-          currentTarget.index
+          currentTarget.layoutIndex ?? currentTarget.index
         );
         return {
           ...movement,

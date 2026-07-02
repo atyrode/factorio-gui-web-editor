@@ -405,6 +405,19 @@
   padding-inline: 10px 14px;
 }
 
+.fx-builder-palette__drag-image {
+  position: fixed;
+  z-index: -1;
+  top: -1000px;
+  left: -1000px;
+  inline-size: max-content;
+  min-inline-size: 154px;
+  max-inline-size: 220px;
+  padding-block: 5px;
+  padding-inline: 10px 14px;
+  pointer-events: none;
+}
+
 .fx-builder-palette__item {
   min-width: 0;
   display: grid;

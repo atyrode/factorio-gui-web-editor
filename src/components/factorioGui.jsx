@@ -936,6 +936,9 @@ function FlowChildren({
   onLabelTextEditCommit,
   onLabelTextEditStart
 }) {
+  const visibleNodes = builderDragSourceId
+    ? nodes.filter((node) => node.id !== builderDragSourceId)
+    : nodes;
   const ghostIndex =
     builderDropTarget?.surface === "canvas" && builderDropTarget.parentId === parentId
       ? builderDropTarget.index
@@ -943,15 +946,15 @@ function FlowChildren({
   const renderedChildren = [];
 
   if (builderDragActive) {
-    for (let index = 0; index <= nodes.length; index += 1) {
+    for (let index = 0; index <= visibleNodes.length; index += 1) {
       renderedChildren.push(
         <CanvasDropTarget
           builderDropTarget={builderDropTarget}
-          emptyParent={nodes.length === 0}
+          emptyParent={visibleNodes.length === 0}
           index={index}
           key={`${parentId}-target-${index}`}
           parentId={parentId}
-          slotCount={nodes.length}
+          slotCount={visibleNodes.length}
         />
       );
     }
@@ -960,18 +963,18 @@ function FlowChildren({
   if (ghostIndex === 0) {
     renderedChildren.push(
         <CanvasDropPreviewSlot
-          emptyParent={nodes.length === 0}
+          emptyParent={visibleNodes.length === 0}
           index={0}
           key={`${parentId}-preview-0`}
           parentPrimitive={parentPrimitive}
           parentStyleReference={parentStyleReference}
           previewAtom={builderDragAtom ?? FRAME_ATOM_ID}
-          slotCount={nodes.length}
+          slotCount={visibleNodes.length}
         />
     );
   }
 
-  nodes.forEach((node, index) => {
+  visibleNodes.forEach((node, index) => {
     renderedChildren.push(
       <GuiLayoutNode
         builderDragAtom={builderDragAtom}
@@ -1005,7 +1008,7 @@ function FlowChildren({
           parentPrimitive={parentPrimitive}
           parentStyleReference={parentStyleReference}
           previewAtom={builderDragAtom ?? FRAME_ATOM_ID}
-          slotCount={nodes.length}
+          slotCount={visibleNodes.length}
         />
       );
     }
@@ -1181,6 +1184,9 @@ export function GuiFrame({
     onInspectLock
   });
   const children = node.children ?? [];
+  const dropChildren = builderDragSourceId
+    ? children.filter((child) => child.id !== builderDragSourceId)
+    : children;
   const parentDropTarget = createBuilderDropTarget({
     parentId: node.id,
     index: children.length,
@@ -1191,7 +1197,7 @@ export function GuiFrame({
     onBuilderDrop,
     onBuilderDropTargetOver,
     dragEffect: builderDragSourceId ? "move" : "copy",
-    resolveTarget: (event) => nearestCanvasDropTarget(event, node.id, children)
+    resolveTarget: (event) => nearestCanvasDropTarget(event, node.id, dropChildren)
   });
   const moveHandlers = canvasMoveDragHandlers({
     atom: FRAME_ATOM_ID,
@@ -1282,6 +1288,9 @@ export function GuiHorizontalFlow({
     onInspectLock
   });
   const children = node.children ?? [];
+  const dropChildren = builderDragSourceId
+    ? children.filter((child) => child.id !== builderDragSourceId)
+    : children;
   const parentDropTarget = createBuilderDropTarget({
     parentId: node.id,
     index: children.length,
@@ -1292,7 +1301,7 @@ export function GuiHorizontalFlow({
     onBuilderDrop,
     onBuilderDropTargetOver,
     dragEffect: builderDragSourceId ? "move" : "copy",
-    resolveTarget: (event) => nearestCanvasDropTarget(event, node.id, children)
+    resolveTarget: (event) => nearestCanvasDropTarget(event, node.id, dropChildren)
   });
   const moveHandlers = canvasMoveDragHandlers({
     atom: HORIZONTAL_FLOW_ATOM_ID,
@@ -1452,7 +1461,13 @@ export function GuiWindow({
     dragEffect: builderDragSourceId ? "move" : "copy",
     onBuilderDrop,
     onBuilderDropTargetOver,
-    resolveTarget: (event) => nearestCanvasDropTarget(event, bodyAnchor, bodyChildren)
+    resolveTarget: (event) => nearestCanvasDropTarget(
+      event,
+      bodyAnchor,
+      builderDragSourceId
+        ? bodyChildren.filter((child) => child.id !== builderDragSourceId)
+        : bodyChildren
+    )
   });
   const bodyStyle = windowBodyStyleVariables(bodyStyleReference);
 

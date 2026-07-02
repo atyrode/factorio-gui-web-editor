@@ -461,7 +461,7 @@ async function startNativeCanvasMoveDrag(page, sourceAnchor) {
     }));
   }, { sourceAnchor });
 
-  await expect(source).toHaveClass(/is-builder-drag-source/);
+  await expect(page.locator(`[data-anchor="${sourceAnchor}"]`)).toHaveCount(0);
 }
 
 async function dragActiveNativeCanvasMoveOver(page, targetSelector, position = {}) {
@@ -512,6 +512,13 @@ async function dropActiveNativeCanvasMove(page, targetSelector, position = {}) {
       dataTransfer: drag.dataTransfer
     }));
     drag.source.dispatchEvent(new DragEvent("dragend", {
+      bubbles: true,
+      cancelable: true,
+      clientX,
+      clientY,
+      dataTransfer: drag.dataTransfer
+    }));
+    window.dispatchEvent(new DragEvent("dragend", {
       bubbles: true,
       cancelable: true,
       clientX,
@@ -692,6 +699,11 @@ async function endNativeDrag(page) {
     const dataTransfer = drag?.dataTransfer ?? new DataTransfer();
     const source = drag?.source ?? window;
     source.dispatchEvent(new DragEvent("dragend", {
+      bubbles: true,
+      cancelable: true,
+      dataTransfer
+    }));
+    window.dispatchEvent(new DragEvent("dragend", {
       bubbles: true,
       cancelable: true,
       dataTransfer
@@ -1349,6 +1361,8 @@ test.describe("Layout builder canvas preview", () => {
       .toHaveAttribute("data-fx-move-draggable", "true");
 
     await startNativeCanvasMoveDrag(page, "gui_frame_5");
+    await expect(page.locator('[data-anchor="gui_window_body"] > [data-anchor="gui_frame_1"]'))
+      .toHaveCount(1);
     await dragActiveNativeCanvasMoveOver(
       page,
       '[data-anchor="gui_window_body"] > .fx-gui-flow-drop-target.is-start-edge',
@@ -1369,7 +1383,33 @@ test.describe("Layout builder canvas preview", () => {
       "gui_frame_1"
     ]);
 
+    await startNativeCanvasMoveDrag(page, "gui_frame_5");
+    await expect(page.locator('[data-anchor="gui_window_body"] > [data-anchor="gui_frame_1"]'))
+      .toHaveCount(1);
+    await dragActiveNativeCanvasMoveOver(
+      page,
+      '[data-anchor="gui_window_body"] > .fx-gui-flow-drop-target.is-end-edge',
+      { x: 24 }
+    );
+    await expect(
+      page.locator('[data-anchor="gui_window_body"] > .fx-gui-flow-drop-preview-slot')
+    ).toHaveCount(1);
+    await dropActiveNativeCanvasMove(
+      page,
+      '[data-anchor="gui_window_body"] > .fx-gui-flow-drop-target.is-end-edge',
+      { x: 24 }
+    );
+
+    state = await readStoredEditorState(page);
+    expect(state.currentWindow.layoutChildren.map((node) => node.id)).toEqual([
+      "gui_frame_1",
+      "gui_frame_5"
+    ]);
+
     await startNativeCanvasMoveDrag(page, "gui_horizontal_flow_2");
+    await expect(page.locator('[data-anchor="gui_horizontal_flow_2"]')).toHaveCount(0);
+    await expect(page.locator('[data-anchor="gui_label_3"]')).toHaveCount(0);
+    await expect(page.locator('[data-anchor="gui_filler_4"]')).toHaveCount(0);
     await dragActiveNativeCanvasMoveOver(
       page,
       '[data-anchor="gui_frame_5"] > .fx-gui-flow-drop-target.is-empty-parent',
@@ -1394,19 +1434,8 @@ test.describe("Layout builder canvas preview", () => {
     ).toHaveCount(1);
 
     await startNativeCanvasMoveDrag(page, "gui_frame_5");
-    await dragActiveNativeCanvasMoveOver(
-      page,
-      '[data-anchor="gui_horizontal_flow_2"] > .fx-gui-flow-drop-target.is-start-edge',
-      { x: 8 }
-    );
-    await expect(
-      page.locator('[data-anchor="gui_horizontal_flow_2"] > .fx-gui-flow-drop-preview-slot')
-    ).toHaveCount(0);
-    await dropActiveNativeCanvasMove(
-      page,
-      '[data-anchor="gui_horizontal_flow_2"] > .fx-gui-flow-drop-target.is-start-edge',
-      { x: 8 }
-    );
+    await expect(page.locator('[data-anchor="gui_horizontal_flow_2"]')).toHaveCount(0);
+    await page.keyboard.press("Escape");
     await expect(
       page.locator('[data-anchor="gui_frame_5"] > [data-anchor="gui_horizontal_flow_2"]')
     ).toHaveCount(1);
@@ -1442,13 +1471,13 @@ test.describe("Layout builder canvas preview", () => {
     state = await readStoredEditorState(page);
     expect(state.currentWindow.layoutChildren.map((node) => node.id)).toEqual([
       "gui_label_3",
-      "gui_frame_5",
       "gui_frame_1",
+      "gui_frame_5",
       "gui_filler_4"
     ]);
-    expect(state.currentWindow.layoutChildren[1].children[0].id)
+    expect(state.currentWindow.layoutChildren[2].children[0].id)
       .toBe("gui_horizontal_flow_2");
-    expect(state.currentWindow.layoutChildren[1].children[0].children).toEqual([]);
+    expect(state.currentWindow.layoutChildren[2].children[0].children).toEqual([]);
     expect(state.currentWindow.luaVariableNames.gui_label_3).toBe("dispatch_label");
     expect(state.inspectedAnchor).toBe("gui_filler_4");
 
