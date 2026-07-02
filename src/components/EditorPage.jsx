@@ -2648,14 +2648,16 @@ export function EditorPage() {
       }
     }
 
-    function handleBuilderDragEnd() {
-      clearBuilderDrag();
+    function deferBuilderDragClear() {
+      window.setTimeout(clearBuilderDrag, 0);
     }
 
-    window.addEventListener("dragend", handleBuilderDragEnd, true);
+    window.addEventListener("dragend", deferBuilderDragClear, true);
+    window.addEventListener("drop", deferBuilderDragClear, true);
     window.addEventListener("keydown", handleBuilderDragCancel);
     return () => {
-      window.removeEventListener("dragend", handleBuilderDragEnd, true);
+      window.removeEventListener("dragend", deferBuilderDragClear, true);
+      window.removeEventListener("drop", deferBuilderDragClear, true);
       window.removeEventListener("keydown", handleBuilderDragCancel);
     };
   }, [builderDrag]);

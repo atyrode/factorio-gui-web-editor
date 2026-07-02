@@ -529,6 +529,31 @@ async function dropActiveNativeCanvasMove(page, targetSelector, position = {}) {
   }, { targetSelector, position });
 }
 
+async function dropDetachedNativeCanvasMove(page, targetSelector, position = {}) {
+  await page.locator(targetSelector).waitFor({ state: "visible" });
+
+  await page.evaluate(({ targetSelector, position }) => {
+    const drag = window.__layoutBuilderCanvasMoveDrag;
+    const target = document.querySelector(targetSelector);
+    if (!drag?.dataTransfer || !target) {
+      throw new Error(`Missing active detached canvas move or target: ${targetSelector}`);
+    }
+
+    const rect = target.getBoundingClientRect();
+    const clientX = rect.left + (position.x ?? rect.width / 2);
+    const clientY = rect.top + (position.y ?? rect.height / 2);
+
+    target.dispatchEvent(new DragEvent("drop", {
+      bubbles: true,
+      cancelable: true,
+      clientX,
+      clientY,
+      dataTransfer: drag.dataTransfer
+    }));
+    delete window.__layoutBuilderCanvasMoveDrag;
+  }, { targetSelector, position });
+}
+
 async function dragPaletteToBodyStart(page) {
   await startNativePaletteDrag(page, "frame_palette_item");
   await dragActiveNativePaletteOver(
@@ -1361,6 +1386,15 @@ test.describe("Layout builder canvas preview", () => {
       .toHaveAttribute("data-fx-move-draggable", "true");
 
     await startNativeCanvasMoveDrag(page, "gui_frame_5");
+    await dropDetachedNativeCanvasMove(page, '[data-anchor="editor_canvas"]');
+    await expect(page.locator('[data-anchor="gui_frame_5"]')).toBeVisible();
+    let state = await readStoredEditorState(page);
+    expect(state.currentWindow.layoutChildren.map((node) => node.id)).toEqual([
+      "gui_frame_1",
+      "gui_frame_5"
+    ]);
+
+    await startNativeCanvasMoveDrag(page, "gui_frame_5");
     await expect(page.locator('[data-anchor="gui_window_body"] > [data-anchor="gui_frame_1"]'))
       .toHaveCount(1);
     await dragActiveNativeCanvasMoveOver(
@@ -1377,7 +1411,7 @@ test.describe("Layout builder canvas preview", () => {
       { x: 8 }
     );
 
-    let state = await readStoredEditorState(page);
+    state = await readStoredEditorState(page);
     expect(state.currentWindow.layoutChildren.map((node) => node.id)).toEqual([
       "gui_frame_5",
       "gui_frame_1"
