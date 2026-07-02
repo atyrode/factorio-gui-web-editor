@@ -6,6 +6,10 @@ import {
   normalizeWindowBodyDirection,
   normalizeWindowSize
 } from "./factorioModel.js";
+import {
+  createWindowModel,
+  renderWindowLua
+} from "./factorioExport.js";
 import { normalizeLayoutSettings } from "./factorioEditorSettings.js";
 import { normalizeLayoutState } from "./factorioLayoutTree.js";
 import {
@@ -169,6 +173,10 @@ export function migrateFactorioDesignFile(value) {
 }
 
 export function parseFactorioDesignFileText(text) {
+  return parseFactorioDesignFileEnvelopeText(text).design;
+}
+
+function parseFactorioDesignFileEnvelopeText(text) {
   let parsed;
   try {
     parsed = JSON.parse(text);
@@ -176,7 +184,7 @@ export function parseFactorioDesignFileText(text) {
     throw new Error("The selected design file is not valid JSON.");
   }
 
-  return migrateFactorioDesignFile(parsed).design;
+  return migrateFactorioDesignFile(parsed);
 }
 
 function normalizeZipBytes(bytes) {
@@ -220,6 +228,54 @@ function resolvePackageEntry(manifestEntryName, relativeEntry) {
   return `${entryDirectory(manifestEntryName)}${relativeEntry}`;
 }
 
+function packageEntryExists(entries, manifestEntryName, relativeEntry) {
+  return Boolean(entries[resolvePackageEntry(manifestEntryName, relativeEntry)]);
+}
+
+function expectedDesignLuaProjection(design) {
+  if (!design.currentWindow) {
+    return renderWindowLua(null);
+  }
+
+  return renderWindowLua(createWindowModel({
+    ...design.currentWindow,
+    layoutSettings: design.layoutSettings
+  }));
+}
+
+function packageBoundaryWarnings(entries, manifestEntryName, manifest, design) {
+  const warnings = [];
+
+  for (const [entryKey, label] of [
+    ["generatedLua", "generated Lua"],
+    ["previewRuntime", "preview runtime"],
+    ["factorioModInfo", "Factorio mod info"]
+  ]) {
+    const relativeEntry = manifest.entries[entryKey];
+    if (!packageEntryExists(entries, manifestEntryName, relativeEntry)) {
+      warnings.push(
+        `The package manifest points to missing ${label} entry ${relativeEntry}; imported the design payload only.`
+      );
+    }
+  }
+
+  const generatedLuaEntryName = resolvePackageEntry(
+    manifestEntryName,
+    manifest.entries.generatedLua
+  );
+  if (entries[generatedLuaEntryName]) {
+    const generatedLua = strFromU8(entries[generatedLuaEntryName]);
+    const expectedLua = expectedDesignLuaProjection(design);
+    if (generatedLua !== expectedLua) {
+      warnings.push(
+        `The package generated Lua entry ${manifest.entries.generatedLua} differs from the embedded design projection; imported the design payload and ignored generated Lua.`
+      );
+    }
+  }
+
+  return warnings;
+}
+
 function readPackageEntries(bytes) {
   let entries;
   try {
@@ -246,7 +302,17 @@ export function readFactorioDesignFilePackage(bytes) {
     if (!entries[designEntryName]) {
       throw new Error(`The package manifest points to missing ${manifest.entries.design}.`);
     }
-    const design = parseFactorioDesignFileText(strFromU8(entries[designEntryName]));
+    const designFile = parseFactorioDesignFileEnvelopeText(strFromU8(entries[designEntryName]));
+    const designSchema = typeof manifest.model.designSchema === "string"
+      ? manifest.model.designSchema
+      : null;
+    if (designSchema && designSchema !== designFile.schema) {
+      throw new Error(
+        `The package manifest design schema ${designSchema} does not match embedded design schema ${designFile.schema}.`
+      );
+    }
+
+    const design = designFile.design;
     const manifestHooks = assertFactorioBehaviorHooks(manifest.hooks, {
       validElementIds: collectFactorioHookElementIds(design)
     });
@@ -254,17 +320,23 @@ export function readFactorioDesignFilePackage(bytes) {
     const manifestHasHooks = manifestHooks.actions.length > 0;
     const hooksMatch = factorioBehaviorHooksEqual(manifestHooks, design.hooks);
     const importManifestHooks = !hooksMatch && !designHasHooks && manifestHasHooks;
+    const boundaryWarnings = packageBoundaryWarnings(entries, manifestEntryName, manifest, design);
 
     return {
       design: importManifestHooks ? { ...design, hooks: manifestHooks } : design,
       manifest: { ...manifest, hooks: manifestHooks },
-      warnings: hooksMatch
-        ? []
-        : [
-            importManifestHooks
-              ? "The package manifest supplied hook metadata missing from the design payload; imported the manifest hook metadata."
-              : "The package manifest hook metadata differs from the design payload; imported the design hook metadata."
-          ]
+      warnings: [
+        ...boundaryWarnings,
+        ...(
+          hooksMatch
+            ? []
+            : [
+                importManifestHooks
+                  ? "The package manifest supplied hook metadata missing from the design payload; imported the manifest hook metadata."
+                  : "The package manifest hook metadata differs from the design payload; imported the design hook metadata."
+              ]
+        )
+      ]
     };
   }
 

@@ -2305,6 +2305,46 @@ test.describe("Layout builder canvas preview", () => {
     expect(importedState.currentWindow.layoutChildren[0].id).toBe("gui_frame_1");
   });
 
+  test("imports a tool-authored package with edited generated Lua as design source with warning", async ({ page }) => {
+    await seedEditorState(
+      page,
+      stateWithSelection(ONE_FRAME_STATE, "gui_frame_1", { showLuaOutput: true })
+    );
+
+    const downloadPromise = page.waitForEvent("download");
+    await page.locator('[data-anchor="factorio_mod_download"]').click();
+    const download = await downloadPromise;
+    const downloadPath = await download.path();
+    expect(downloadPath).not.toBeNull();
+    const zipBuffer = await readFile(downloadPath);
+    const zipEntries = unzipSync(new Uint8Array(zipBuffer));
+    zipEntries[`${FACTORIO_PREVIEW_MOD_FOLDER}/gui.lua`] = strToU8(
+      "-- manually edited generated lua projection"
+    );
+    const editedPackageBuffer = Buffer.from(zipSync(zipEntries));
+
+    await page.locator("#reset-window").click();
+    await expect(page.locator('[data-anchor="editor_empty_state"]')).toBeVisible();
+
+    await page.locator('[data-anchor="design_file_input"]').setInputFiles({
+      name: "edited-generated-lua-package.zip",
+      mimeType: "application/zip",
+      buffer: editedPackageBuffer
+    });
+
+    await expect(page.locator('[data-anchor="gui_frame_1"]')).toBeVisible();
+    await expect(page.locator('[data-anchor="design_file_status"]')).toHaveAttribute(
+      "data-tone",
+      "success"
+    );
+    await expect(page.locator('[data-anchor="design_file_status"]')).toContainText(
+      "generated Lua entry gui.lua differs"
+    );
+    const importedState = await readStoredEditorState(page);
+    expect(importedState.currentWindow.layoutChildren[0].id).toBe("gui_frame_1");
+    expect(importedState.currentWindow.layoutChildren[0].atom).toBe("frame");
+  });
+
   test("scriptable API command batch updates the normal editor UI", async ({ page }) => {
     await page.addInitScript((key) => window.localStorage.removeItem(key), EDITOR_STORAGE_KEY);
     await page.goto("/");

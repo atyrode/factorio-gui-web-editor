@@ -18,6 +18,10 @@ import {
   FACTORIO_PACKAGE_MANIFEST_ENTRY,
   renderFactorioPackageManifestJson
 } from "../../src/factorioPackageManifest.js";
+import {
+  createWindowModel,
+  renderWindowLua
+} from "../../src/factorioExport.js";
 
 function roughDesignState() {
   return {
@@ -66,6 +70,14 @@ function roughDesignState() {
     },
     transientDrawerState: true
   };
+}
+
+function renderDesignFileLua(content) {
+  const design = JSON.parse(content).design;
+  return renderWindowLua(createWindowModel({
+    ...design.currentWindow,
+    layoutSettings: design.layoutSettings
+  }));
 }
 
 test("createFactorioDesignFileDownload serializes a normalized durable design", () => {
@@ -186,7 +198,9 @@ test("parseFactorioDesignFilePackage imports manifest-backed package design file
       })
     ),
     [`labtorio_gui_preview_0.1.0/${FACTORIO_DESIGN_FILE_PACKAGE_ENTRY}`]: strToU8(content),
-    "labtorio_gui_preview_0.1.0/gui.lua": strToU8("-- generated lua projection")
+    "labtorio_gui_preview_0.1.0/gui.lua": strToU8(renderDesignFileLua(content)),
+    "labtorio_gui_preview_0.1.0/control.lua": strToU8("-- preview runtime"),
+    "labtorio_gui_preview_0.1.0/info.json": strToU8("{}")
   });
 
   const result = readFactorioDesignFilePackage(zip);
@@ -228,7 +242,10 @@ test("parseFactorioDesignFilePackage preserves manifest hook metadata when desig
         }
       })
     ),
-    [`labtorio_gui_preview_0.1.0/${FACTORIO_DESIGN_FILE_PACKAGE_ENTRY}`]: strToU8(content)
+    [`labtorio_gui_preview_0.1.0/${FACTORIO_DESIGN_FILE_PACKAGE_ENTRY}`]: strToU8(content),
+    "labtorio_gui_preview_0.1.0/gui.lua": strToU8(renderDesignFileLua(content)),
+    "labtorio_gui_preview_0.1.0/control.lua": strToU8("-- preview runtime"),
+    "labtorio_gui_preview_0.1.0/info.json": strToU8("{}")
   });
 
   const result = readFactorioDesignFilePackage(zip);
@@ -243,6 +260,31 @@ test("parseFactorioDesignFilePackage preserves manifest hook metadata when desig
       owner: "user"
     }
   ]);
+});
+
+test("parseFactorioDesignFilePackage warns when manifest package entries are missing or generated Lua was edited", () => {
+  const { content } = createFactorioDesignFileDownload(roughDesignState(), {
+    now: new Date("2026-07-01T12:34:56Z")
+  });
+  const zip = zipSync({
+    [`labtorio_gui_preview_0.1.0/${FACTORIO_PACKAGE_MANIFEST_ENTRY}`]: strToU8(
+      renderFactorioPackageManifestJson({
+        now: new Date("2026-07-01T12:34:56Z"),
+        designEntry: FACTORIO_DESIGN_FILE_PACKAGE_ENTRY,
+        designSchema: FACTORIO_DESIGN_FILE_CURRENT_SCHEMA
+      })
+    ),
+    [`labtorio_gui_preview_0.1.0/${FACTORIO_DESIGN_FILE_PACKAGE_ENTRY}`]: strToU8(content),
+    "labtorio_gui_preview_0.1.0/gui.lua": strToU8("-- manually edited generated lua")
+  });
+
+  const result = readFactorioDesignFilePackage(zip);
+
+  assert.equal(result.design.title, "Train Dispatch");
+  assert.equal(result.warnings.length, 3);
+  assert.match(result.warnings[0], /missing preview runtime entry control\.lua/);
+  assert.match(result.warnings[1], /missing Factorio mod info entry info\.json/);
+  assert.match(result.warnings[2], /generated Lua entry gui\.lua differs/);
 });
 
 test("parseFactorioDesignFilePackage imports legacy design-only zips with a warning", () => {
@@ -297,6 +339,19 @@ test("parseFactorioDesignFilePackage rejects invalid package envelopes", () => {
   );
 
   const { content } = createFactorioDesignFileDownload(roughDesignState());
+  assert.throws(
+    () => parseFactorioDesignFilePackage(zipSync({
+      [`labtorio_gui_preview_0.1.0/${FACTORIO_PACKAGE_MANIFEST_ENTRY}`]: strToU8(
+        renderFactorioPackageManifestJson({
+          designEntry: FACTORIO_DESIGN_FILE_PACKAGE_ENTRY,
+          designSchema: "labtorio-gui-design.future"
+        })
+      ),
+      [`labtorio_gui_preview_0.1.0/${FACTORIO_DESIGN_FILE_PACKAGE_ENTRY}`]: strToU8(content)
+    })),
+    /manifest design schema labtorio-gui-design\.future does not match embedded design schema/
+  );
+
   assert.throws(
     () => parseFactorioDesignFilePackage(zipSync({
       [`labtorio_gui_preview_0.1.0/${FACTORIO_PACKAGE_MANIFEST_ENTRY}`]: strToU8(
