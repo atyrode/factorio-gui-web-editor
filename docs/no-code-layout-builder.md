@@ -304,6 +304,9 @@ paste.
   accepts implemented authored atoms. User-created Frames and Horizontal Flows
   accept Frame, Horizontal Flow, Label, Filler, and Action Button children.
   Label, Filler, and Action Button are leaves and accept no children.
+- Palette exposure is declared in both the atom registry `builder` metadata and
+  `BUILDER_ATOM_METADATA`; `scripts/check-layout-tree.mjs` verifies those
+  declarations match `BUILDER_PALETTE_ATOMS` and each tile's stable anchor.
 - Illegal parents include the Window root, titlebar, title label, drag filler,
   self, and descendants of the moved source.
 - The Builder tree starts from `gui_window_body` by default. When the generated

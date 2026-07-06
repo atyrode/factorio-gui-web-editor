@@ -8,6 +8,7 @@ import {
   ACTION_BUTTON_ATOM_ID,
   CLOSE_ACTION_BUTTON_STYLE_VARIANT,
   BODY_LAYOUT_ROOT_ID,
+  BUILDER_PALETTE_ATOMS,
   FILLER_ATOM_ID,
   FRAME_ACTION_BUTTON_STYLE_VARIANT,
   FRAME_ATOM_ID,
@@ -18,6 +19,7 @@ import {
   HORIZONTAL_FLOW_ATOM_ID,
   LABEL_ATOM_ID,
   builderAtomMetadata,
+  builderAtomPaletteAnchor,
   canLayoutAtomHaveChildren,
   canDropLayoutNode,
   canParentAcceptAtom,
@@ -68,6 +70,24 @@ import {
   FACTORIO_PACKAGE_OWNER_GENERATED
 } from "../src/factorioPackageManifest.js";
 import { factorioAtomRegistry } from "../src/factorioAtomRegistry.js";
+
+function atomRegistryEntry(id) {
+  const entry = factorioAtomRegistry.find((atom) => atom.id === id);
+  assert.ok(entry, `Missing atom registry entry: ${id}`);
+  return entry;
+}
+
+function registryText(atom) {
+  return JSON.stringify({
+    availability: atom.availability,
+    summary: atom.summary,
+    fields: atom.fields.map((field) => ({
+      name: field.name,
+      note: field.note
+    })),
+    tracking: atom.tracking
+  });
+}
 
 function ids(nodes) {
   return nodes.map((node) => node.id);
@@ -189,6 +209,61 @@ assert.equal(canLayoutAtomHaveChildren(HORIZONTAL_FLOW_ATOM_ID), true);
 assert.equal(canLayoutAtomHaveChildren(LABEL_ATOM_ID), false);
 assert.equal(canLayoutAtomHaveChildren(FILLER_ATOM_ID), false);
 assert.equal(canLayoutAtomHaveChildren(ACTION_BUTTON_ATOM_ID), false);
+
+const builderPaletteAtomsFromRegistry = factorioAtomRegistry
+  .filter((atom) => atom.builder.palette)
+  .map((atom) => atom.id)
+  .sort();
+assert.deepEqual(builderPaletteAtomsFromRegistry, [...BUILDER_PALETTE_ATOMS].sort());
+
+const builderPaletteAnchors = BUILDER_PALETTE_ATOMS.map((atom) => {
+  const metadata = builderAtomMetadata(atom);
+  const registryEntry = atomRegistryEntry(atom);
+
+  assert.equal(
+    registryEntry.builder.status,
+    "implemented",
+    `${atom} registry builder status must be implemented`
+  );
+  assert.equal(registryEntry.builder.palette, true, `${atom} must be palette exposed`);
+  assert.ok(metadata, `${atom} needs builder metadata`);
+  assert.equal(metadata.atom, atom, `${atom} builder metadata atom id must match`);
+  assert.equal(typeof metadata.paletteLabel, "string", `${atom} needs a palette label`);
+  assert.notEqual(metadata.paletteLabel.trim(), "", `${atom} palette label cannot be empty`);
+  assert.equal(typeof metadata.paletteCode, "string", `${atom} needs a palette code`);
+  assert.notEqual(metadata.paletteCode.trim(), "", `${atom} palette code cannot be empty`);
+  assert.equal(
+    builderAtomPaletteAnchor(atom),
+    metadata.paletteAnchor,
+    `${atom} palette anchor helper must return metadata anchor`
+  );
+  assert.match(
+    metadata.paletteAnchor,
+    /^[a-z0-9_]+_palette_item$/,
+    `${atom} palette anchor must be a stable data-anchor`
+  );
+
+  return metadata.paletteAnchor;
+});
+assert.equal(
+  new Set(builderPaletteAnchors).size,
+  builderPaletteAnchors.length,
+  "Builder palette anchors must be unique"
+);
+
+for (const atom of factorioAtomRegistry) {
+  if (/builder palette/i.test(registryText(atom))) {
+    assert.equal(
+      atom.builder.palette,
+      true,
+      `${atom.id} mentions builder palette but is not marked builder.palette`
+    );
+  }
+}
+const genericButtonAtom = atomRegistryEntry("button");
+assert.equal(genericButtonAtom.builder.status, "planned");
+assert.equal(genericButtonAtom.builder.palette, false);
+
 assert.deepEqual(builderAtomMetadata(LABEL_ATOM_ID).createSpec(41), {
   id: "gui_label_41",
   atom: LABEL_ATOM_ID,

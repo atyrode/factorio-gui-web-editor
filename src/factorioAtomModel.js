@@ -41,6 +41,25 @@ export const atomFieldStates = Object.freeze({
   }
 });
 
+export const atomBuilderStatuses = Object.freeze({
+  implemented: {
+    label: "Implemented",
+    description: "The atom is implemented for the no-code builder surface."
+  },
+  planned: {
+    label: "Planned",
+    description: "The atom is intended for the builder, but needs more model/render/export work first."
+  },
+  hidden: {
+    label: "Hidden",
+    description: "The atom is implemented in the model but is intentionally not a palette item."
+  },
+  notApplicable: {
+    label: "N/A",
+    description: "The atom is not currently part of the builder scope."
+  }
+});
+
 export const atomValueTypes = Object.freeze({
   boolean: "boolean",
   className: "factorio-class-name",
@@ -108,6 +127,12 @@ export const atomProgressCheckStates = Object.freeze({
 function assertKnownState(state) {
   if (!atomFieldStates[state]) {
     throw new Error(`Unknown atom field state: ${state}`);
+  }
+}
+
+function assertKnownBuilderStatus(status) {
+  if (!atomBuilderStatuses[status]) {
+    throw new Error(`Unknown atom builder status: ${status}`);
   }
 }
 
@@ -182,6 +207,24 @@ function normalizeAtomProgress(fields, progress = {}, progressChecks = []) {
       };
     })
   );
+}
+
+function normalizeAtomBuilderAvailability(builder = {}) {
+  const status = builder.status ?? "notApplicable";
+  assertKnownBuilderStatus(status);
+
+  const palette = Boolean(builder.palette);
+  if (palette && status !== "implemented") {
+    throw new Error(
+      `Builder palette exposure requires builder status "implemented", got "${status}"`
+    );
+  }
+
+  return Object.freeze({
+    status,
+    palette,
+    reason: builder.reason ?? ""
+  });
 }
 
 export class AtomFieldDefinition {
@@ -266,6 +309,7 @@ export class FactorioAtomDefinition {
     captures = [],
     progress = {},
     progressChecks = [],
+    builder = {},
     tracking = {}
   }) {
     const normalizedFields = freezeArray(fields);
@@ -282,6 +326,7 @@ export class FactorioAtomDefinition {
     this.fields = normalizedFields;
     this.captures = freezeArray(captures);
     this.progressChecks = normalizedProgressChecks;
+    this.builder = normalizeAtomBuilderAvailability(builder);
     this.progress = normalizeAtomProgress(
       normalizedFields,
       progress,

@@ -316,6 +316,7 @@ function atomDescription(atom) {
     atom,
     label: metadata.paletteLabel,
     paletteCode: metadata.paletteCode,
+    paletteAnchor: metadata.paletteAnchor,
     idPrefix: metadata.idPrefix,
     defaultStyleVariant: metadata.defaultStyleVariant,
     canHaveChildren: metadata.canHaveChildren,

@@ -321,6 +321,22 @@ async function seedOneFrameWindow(page) {
   await expect(page.locator('[data-anchor="gui_frame_1"]')).toBeVisible();
 }
 
+async function expectBuilderPaletteFromApiDescription(page) {
+  const anchors = await page.evaluate(() => {
+    const description = window.labtorioEditorApi.describe();
+    return description.layout.paletteAtoms.map(
+      (atom) => description.layout.atoms[atom].paletteAnchor
+    );
+  });
+
+  expect(new Set(anchors).size).toBe(anchors.length);
+  for (const anchor of anchors) {
+    await expect(page.locator(`[data-anchor="${anchor}"]`)).toBeVisible();
+  }
+
+  return anchors;
+}
+
 async function dragResizeHandle(page, handle, deltaX, deltaY) {
   const handleLocator = page.locator(
     `[data-anchor="resize_overlay"] [data-resize-handle="${handle}"]`
@@ -1211,11 +1227,7 @@ test.describe("Layout builder canvas preview", () => {
     await expect(page.locator('[data-anchor="builder_lua_variable_gui_frame_1"]'))
       .toBeVisible();
     await expect(tree.getByText("gui_frame_1", { exact: true })).toBeVisible();
-    await expect(page.locator('[data-anchor="frame_palette_item"]')).toBeVisible();
-    await expect(page.locator('[data-anchor="horizontal_flow_palette_item"]')).toBeVisible();
-    await expect(page.locator('[data-anchor="label_palette_item"]')).toBeVisible();
-    await expect(page.locator('[data-anchor="filler_palette_item"]')).toBeVisible();
-    await expect(page.locator('[data-anchor="action_button_palette_item"]')).toBeVisible();
+    await expectBuilderPaletteFromApiDescription(page);
   });
 
   test("component tree scrollbar has a dedicated right gutter", async ({ page }) => {
@@ -1872,11 +1884,7 @@ test.describe("Layout builder canvas preview", () => {
 
   test("palette can insert a Horizontal Flow inside a Frame", async ({ page }) => {
     await seedOneFrameWindow(page);
-    await expect(page.locator('[data-anchor="frame_palette_item"]')).toBeVisible();
-    await expect(page.locator('[data-anchor="horizontal_flow_palette_item"]')).toBeVisible();
-    await expect(page.locator('[data-anchor="label_palette_item"]')).toBeVisible();
-    await expect(page.locator('[data-anchor="filler_palette_item"]')).toBeVisible();
-    await expect(page.locator('[data-anchor="action_button_palette_item"]')).toBeVisible();
+    await expectBuilderPaletteFromApiDescription(page);
 
     await dragHorizontalFlowPaletteToFrame(page);
 

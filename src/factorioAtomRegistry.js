@@ -2,6 +2,7 @@ import {
   atomCapture,
   atomCompletion,
   atomDefinition,
+  atomBuilderStatuses,
   atomField,
   atomFieldStates,
   atomProgressCheck,
@@ -10,6 +11,7 @@ import {
 } from "./factorioAtomModel.js";
 
 export {
+  atomBuilderStatuses,
   atomCompletion,
   atomFieldStates,
   atomProgressCheckStates,
@@ -47,6 +49,11 @@ export const factorioAtomRegistry = Object.freeze([
     summary: "Top-level GUI shell with titlebar, drag handle, and body flow.",
     className: "agui::Window",
     derivedFrom: "frame",
+    builder: {
+      status: "hidden",
+      palette: false,
+      reason: "Window is created by the New Window command, not dragged as a component tile."
+    },
     fields: [
       field("className", "captured", "Top-level GUI roots can report generic or GUI-specific classes.", {
         type: className,
@@ -582,6 +589,11 @@ export const factorioAtomRegistry = Object.freeze([
     summary: "Horizontal flow component; style variants include frame headers and inset-frame content rows.",
     className: "agui::HorizontalFlow",
     derivedFrom: "horizontal_flow",
+    builder: {
+      status: "implemented",
+      palette: true,
+      reason: "Horizontal Flow is an authored container atom exposed in the builder palette."
+    },
     fields: [
       field("className", "captured", "`agui::HorizontalFlow`.", {
         type: className,
@@ -913,6 +925,11 @@ export const factorioAtomRegistry = Object.freeze([
     summary: "Visible Factorio frame container used as the Window body split child.",
     className: "agui::Frame",
     derivedFrom: "frame",
+    builder: {
+      status: "implemented",
+      palette: true,
+      reason: "Frame is an authored container atom exposed in the builder palette."
+    },
     progress: {
       evidence: 58,
       model: 65,
@@ -1013,6 +1030,11 @@ export const factorioAtomRegistry = Object.freeze([
     summary: "Text label component; implemented as the generated Window title and as an authored builder leaf atom.",
     className: "agui::Label",
     derivedFrom: "frame_title",
+    builder: {
+      status: "implemented",
+      palette: true,
+      reason: "Label is an authored leaf atom exposed in the builder palette."
+    },
     fields: [
       field("className", "captured", "`agui::Label` from the Blueprint Library title capture.", {
         type: className,
@@ -1195,6 +1217,11 @@ export const factorioAtomRegistry = Object.freeze([
     summary: "Generic empty-widget spacer/filler component; implemented as both the generated Window header filler and an authored builder spacer.",
     className: "agui::Filler",
     derivedFrom: "empty_widget",
+    builder: {
+      status: "implemented",
+      palette: true,
+      reason: "Filler is an authored leaf atom exposed in the builder palette."
+    },
     fields: [
       field("className", "captured", "`agui::Filler`.", {
         type: className,
@@ -1475,6 +1502,11 @@ export const factorioAtomRegistry = Object.freeze([
     style: "frame_action_button",
     availability: "Official / Blueprint Library capture / builder palette",
     summary: "Small square action button component with source-backed header styles, builder insertion, renderer state, and stable Lua action tags.",
+    builder: {
+      status: "implemented",
+      palette: true,
+      reason: "Action Button is an authored leaf atom exposed in the builder palette."
+    },
     progress: {
       evidence: 82,
       model: 68,
@@ -1642,6 +1674,11 @@ export const factorioAtomRegistry = Object.freeze([
     style: "fx-button",
     availability: "Style atlas",
     summary: "Large Factorio-like button sample with default/pressed/disabled/color variants.",
+    builder: {
+      status: "planned",
+      palette: false,
+      reason: "Generic Button is distinct from Action Button and waits for model, renderer, behavior, and export contracts."
+    },
     progress: {
       evidence: 15,
       model: 0,

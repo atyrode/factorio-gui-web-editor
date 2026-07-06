@@ -66,6 +66,7 @@ export const BUILDER_ATOM_METADATA = Object.freeze({
     defaultStyleVariant: INSIDE_DEEP_FRAME_STYLE_VARIANT,
     paletteLabel: "Frame",
     paletteCode: "frame",
+    paletteAnchor: "frame_palette_item",
     canHaveChildren: true,
     defaultChildAtom: FRAME_ATOM_ID,
     allowedChildren: Object.freeze([
@@ -82,6 +83,7 @@ export const BUILDER_ATOM_METADATA = Object.freeze({
     defaultStyleVariant: GENERIC_HORIZONTAL_FLOW_STYLE_VARIANT,
     paletteLabel: "Horizontal Flow",
     paletteCode: "flow.horizontal",
+    paletteAnchor: "horizontal_flow_palette_item",
     canHaveChildren: true,
     defaultChildAtom: FRAME_ATOM_ID,
     allowedChildren: Object.freeze([
@@ -99,6 +101,7 @@ export const BUILDER_ATOM_METADATA = Object.freeze({
     defaultCaption: DEFAULT_LABEL_CAPTION,
     paletteLabel: "Label",
     paletteCode: "label",
+    paletteAnchor: "label_palette_item",
     canHaveChildren: false,
     defaultChildAtom: null,
     allowedChildren: Object.freeze([])
@@ -109,6 +112,7 @@ export const BUILDER_ATOM_METADATA = Object.freeze({
     defaultStyleVariant: GENERIC_FILLER_STYLE_VARIANT,
     paletteLabel: "Filler",
     paletteCode: "empty-widget",
+    paletteAnchor: "filler_palette_item",
     canHaveChildren: false,
     defaultChildAtom: null,
     allowedChildren: Object.freeze([])
@@ -123,6 +127,7 @@ export const BUILDER_ATOM_METADATA = Object.freeze({
     defaultActive: false,
     paletteLabel: "Action Button",
     paletteCode: "button.action",
+    paletteAnchor: "action_button_palette_item",
     canHaveChildren: false,
     defaultChildAtom: null,
     allowedChildren: Object.freeze([])
@@ -248,6 +253,10 @@ export function builderAtomLabel(atom) {
 
 export function builderAtomCode(atom) {
   return builderAtomMetadata(atom)?.paletteCode ?? "layout";
+}
+
+export function builderAtomPaletteAnchor(atom) {
+  return builderAtomMetadata(atom)?.paletteAnchor ?? null;
 }
 
 export function isKnownLayoutAtom(atom) {

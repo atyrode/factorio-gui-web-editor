@@ -210,7 +210,8 @@ Lua output, and preview mod export as usual.
 
 ## Current Limits
 
-The v0 API creates only the existing builder palette atoms, not arbitrary
+The v0 API creates only the existing builder palette atoms described by
+`layout.paletteAtoms` and `layout.atoms[*].paletteAnchor`, not arbitrary
 Factorio primitives, does not expose a remote transport, does not create an
 audit trail for scripted edits, and does not generate Lua behavior handlers.
 Behavior intent should use the package hook metadata contract from
