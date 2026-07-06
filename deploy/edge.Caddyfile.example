@@ -1,3 +1,0 @@
-labtorio.tyrode.dev {
-	reverse_proxy labtorio:8080
-}

@@ -1,3 +1,5 @@
+name: labtorio
+
 services:
   labtorio:
     build:
@@ -9,7 +11,6 @@ services:
       web:
         aliases:
           - labtorio
-
 networks:
   web:
     external: true

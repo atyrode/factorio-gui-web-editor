@@ -22,5 +22,5 @@ remain the source of truth.
   export loop for comparing the current editor model in-game.
 - [factorio-style-sources.md](factorio-style-sources.md): source notes for
   Factorio-like styling, public references, and inspection workflows.
-- [hosting.md](hosting.md): Docker and Caddy deployment boundary for hosting
-  the static app behind a shared edge proxy.
+- [hosting.md](hosting.md): Docker and Tyrode Infra deployment boundary for
+  hosting the static app behind the shared Traefik/Pomerium edge.

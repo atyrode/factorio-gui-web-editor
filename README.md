@@ -68,7 +68,8 @@ tests/browser/                 Browser geometry regression tests
 
 ## Public Dev Mode
 
-The production compose file serves a static Caddy bundle. For development on
+The production compose file serves the built static app on internal port
+`8080`. For development on
 `labtorio.tyrode.dev`, run the Vite override:
 
 ```sh
@@ -80,8 +81,9 @@ proxy, but serves Vite with HMR configured for
 `wss://labtorio.tyrode.dev/@vite-hmr`.
 It stores container `node_modules` and Vite cache data in Docker named volumes
 so hot reload does not leave host checkout files owned by the container user.
-Public deployments are plain static-app deployments behind the shared edge
-proxy; see [docs/hosting.md](docs/hosting.md) for the network boundary.
+Public deployments run behind the shared Tyrode Infra Traefik edge and
+Keycloak/Pomerium access boundary; see [docs/hosting.md](docs/hosting.md) for
+the network boundary.
 
 ## Design Direction
 
@@ -190,11 +192,11 @@ in-game GUI. See [docs/factorio-mod-export.md](docs/factorio-mod-export.md).
 
 ## Hosting
 
-The app can run as an internal Docker service behind a shared Caddy edge proxy.
-The Docker image builds the React app and serves the static bundle through
-Caddy. See [docs/hosting.md](docs/hosting.md) for the `labtorio.tyrode.dev`
-deployment shape and the reason this repository does not bind host ports `80`
-or `443`.
+The app runs as an internal Docker service behind the shared Tyrode Infra
+Traefik edge and Keycloak/Pomerium auth boundary. The Docker image builds the
+React app and serves the static bundle on internal port `8080`. See
+[docs/hosting.md](docs/hosting.md) for the `labtorio.tyrode.dev` deployment
+shape and the reason this repository does not bind host ports `80` or `443`.
 
 ## License
 

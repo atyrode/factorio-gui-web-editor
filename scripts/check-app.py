@@ -71,8 +71,6 @@ REQUIRED_FILES = [
     "Dockerfile",
     "compose.yaml",
     "deploy/labtorio.Caddyfile",
-    "deploy/edge-compose.yaml.example",
-    "deploy/edge.Caddyfile.example",
 ]
 
 REQUIRED_ANCHORS = [
@@ -192,8 +190,6 @@ def main() -> int:
             "Dockerfile",
             "compose.yaml",
             "deploy/labtorio.Caddyfile",
-            "deploy/edge-compose.yaml.example",
-            "deploy/edge.Caddyfile.example",
     ]
     scanned_files.extend(
         str(path.relative_to(ROOT))

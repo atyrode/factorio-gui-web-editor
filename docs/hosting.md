@@ -7,11 +7,13 @@ Docker-only port `8080`; it does not bind public host ports.
 Use one neutral edge proxy on the host for public HTTP and HTTPS. That proxy is
 the only container that should bind host ports `80` and `443`.
 
-## Public Posture
+## Access Posture
 
-The app is intended to be publicly reachable. It has no application login,
-app-side access logging, analytics, or telemetry layer. The edge proxy examples
-are plain public reverse-proxy routes.
+The app has no application login, app-side access logging, analytics, or
+telemetry layer. Access for `labtorio.tyrode.dev` is controlled by the shared
+Tyrode platform: Traefik routes the public host to Pomerium, Pomerium uses
+Keycloak for login and owner-only authorization, and authorized traffic is then
+proxied to `http://labtorio:8080`.
 
 Keep any future private credentials out of this repository. Use ignored local
 environment files or the deployment platform's secret store only when a future
@@ -39,21 +41,21 @@ http://labtorio:8080
 
 ## Shared Edge Proxy
 
-Keep the public Caddy container in a neutral directory such as
-`~/edge-proxy`, not inside either app repository. The examples in
-`deploy/edge-compose.yaml.example` and `deploy/edge.Caddyfile.example` can be
-copied there.
+The current platform direction is the shared `tyrode-infra` Traefik edge. This
+repository only exposes the internal `labtorio:8080` service on the external
+Docker network named `web`; it does not declare the public route itself.
 
-The Labtorio route is:
+`tyrode-infra` owns the public `labtorio.tyrode.dev` router and Pomerium policy:
 
-```caddyfile
-labtorio.tyrode.dev {
-	reverse_proxy labtorio:8080
-}
+The Traefik route is equivalent to:
+
+```text
+Host(`labtorio.tyrode.dev`) -> Pomerium -> labtorio:8080
 ```
 
-Point DNS for `labtorio.tyrode.dev` at the host running the edge proxy. Caddy
-will request and renew the HTTPS certificate automatically.
+The old `/home/alex/edge-proxy` Caddy route was only a migration rollback path.
+Do not reintroduce Caddy Basic Auth in this repository; use the shared
+Keycloak/Pomerium setup in `tyrode-infra` instead.
 
 ## Hot Reload Development
 
@@ -82,14 +84,14 @@ docker compose up -d --build
 
 ## Coexisting Projects
 
-Any other project-level Caddy container on the same host cannot keep binding
-host ports `80` and `443` if a neutral edge proxy owns those ports. Migrate
-other projects behind the edge proxy once:
+Any other project-level edge container on the same host cannot keep binding host
+ports `80` and `443` if the neutral Traefik edge owns those ports. Migrate other
+projects behind the edge proxy once:
 
 - attach the other stack to the external `web` network;
 - remove public host port bindings from the other stack;
-- route the other project's public domain from the neutral edge proxy to that
-  stack's internal service and port.
+- route the other project's public domain from `tyrode-infra` to that stack's
+  internal service and port, with Pomerium policy where shared auth is required.
 
 That keeps the application repositories separate while making one explicit
 network boundary responsible for public traffic.
