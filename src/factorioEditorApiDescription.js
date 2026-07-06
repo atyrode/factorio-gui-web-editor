@@ -15,9 +15,13 @@ import {
   WINDOW_SIZE_LIMITS
 } from "./factorioExport.js";
 import {
+  ACTION_BUTTON_ATOM_ID,
+  ACTION_BUTTON_ICONS,
   BODY_LAYOUT_ROOT_ID,
   BUILDER_PALETTE_ATOMS,
+  CLOSE_ACTION_BUTTON_STYLE_VARIANT,
   FRAME_ATOM_ID,
+  FRAME_ACTION_BUTTON_STYLE_VARIANT,
   HORIZONTAL_FLOW_ATOM_ID,
   LAYOUT_NODE_SIZE_LIMITS,
   builderAtomMetadata
@@ -58,6 +62,7 @@ export const FACTORIO_EDITOR_API_RUNNER_OUTPUTS = Object.freeze({
 const STRING_FIELD = "string";
 const OBJECT_FIELD = "object";
 const NUMBER_FIELD = "number";
+const BOOLEAN_FIELD = "boolean";
 
 function field(name, type, options = {}) {
   return {
@@ -140,6 +145,25 @@ const COMMAND_FIELD_DEFINITIONS = Object.freeze({
       }),
       field("index", NUMBER_FIELD, {
         description: "Ordered insertion index. Defaults to append."
+      }),
+      field("styleVariant", STRING_FIELD, {
+        values: [FRAME_ACTION_BUTTON_STYLE_VARIANT, CLOSE_ACTION_BUTTON_STYLE_VARIANT],
+        description: "Action Button style variant; ignored by atoms that do not expose variants."
+      }),
+      field("icon", STRING_FIELD, {
+        values: ACTION_BUTTON_ICONS,
+        description: "Action Button icon token; ignored by other atoms."
+      }),
+      field("action", STRING_FIELD, {
+        description: "Stable action id written to exported Action Button tags."
+      }),
+      field("enabled", BOOLEAN_FIELD, {
+        default: true,
+        description: "Initial Action Button enabled state."
+      }),
+      field("active", BOOLEAN_FIELD, {
+        default: false,
+        description: "Initial Action Button active/toggled state metadata."
       })
     ]
   )),
@@ -299,7 +323,19 @@ function atomDescription(atom) {
     allowedChildren: [...metadata.allowedChildren],
     resizable: [FRAME_ATOM_ID, HORIZONTAL_FLOW_ATOM_ID].includes(atom),
     editableCaption: atom === "label",
-    ...(metadata.defaultCaption != null ? { defaultCaption: metadata.defaultCaption } : {})
+    ...(metadata.defaultCaption != null ? { defaultCaption: metadata.defaultCaption } : {}),
+    ...(atom === ACTION_BUTTON_ATOM_ID
+      ? {
+          action: {
+            defaultIcon: metadata.defaultIcon,
+            defaultAction: metadata.defaultAction,
+            defaultEnabled: metadata.defaultEnabled,
+            defaultActive: metadata.defaultActive,
+            icons: [...ACTION_BUTTON_ICONS],
+            styleVariants: [FRAME_ACTION_BUTTON_STYLE_VARIANT, CLOSE_ACTION_BUTTON_STYLE_VARIANT]
+          }
+        }
+      : {})
   };
 }
 

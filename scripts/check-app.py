@@ -101,6 +101,7 @@ REQUIRED_ANCHORS = [
     "horizontal_flow_palette_item",
     "label_palette_item",
     "filler_palette_item",
+    "action_button_palette_item",
     "builder_ghost_marker",
     "builder_copy_",
     "builder_paste_",
@@ -110,6 +111,7 @@ REQUIRED_ANCHORS = [
     "resize_overlay",
     "gui_shadow_toggle",
     "atlas_labels_samples",
+    "atlas_action_button_samples",
 ]
 
 FORBIDDEN_PAYLOADS = [

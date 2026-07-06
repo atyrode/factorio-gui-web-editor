@@ -1473,13 +1473,13 @@ export const factorioAtomRegistry = Object.freeze([
     name: "Action Button",
     primitive: "button",
     style: "frame_action_button",
-    availability: "Blueprint Library capture / Inspector controls",
-    summary: "Small square action button component; current captures cover frame header styles and inspector controls.",
+    availability: "Official / Blueprint Library capture / builder palette",
+    summary: "Small square action button component with source-backed header styles, builder insertion, renderer state, and stable Lua action tags.",
     progress: {
-      evidence: 76,
-      model: 22,
-      renderer: 46,
-      luaExport: 0,
+      evidence: 82,
+      model: 68,
+      renderer: 70,
+      luaExport: 52,
       behavior: 18
     },
     fields: [
@@ -1488,7 +1488,7 @@ export const factorioAtomRegistry = Object.freeze([
         example: "SearchBar / BrowseArrow / CloseButton",
         source: "blueprint-library-frame-actions"
       }),
-      field("style", "captured", "SearchBar and BrowseArrow use `frame_action_button`; CloseButton uses `close_button` derived from it.", {
+      field("style", "implemented", "SearchBar and BrowseArrow use `frame_action_button`; CloseButton uses `close_button` derived from it. Both styles are now validated through the generated style catalog.", {
         type: styleName,
         example: "frame_action_button",
         source: "blueprint-library-frame-actions"
@@ -1523,13 +1523,16 @@ export const factorioAtomRegistry = Object.freeze([
         example: "redefined",
         source: "blueprint-library-frame-actions"
       }),
-      field("enabled", "captured", "Disabled BrowseArrow shows `enabled: false` while keeping the same style stack.", {
+      field("enabled", "implemented", "Disabled BrowseArrow shows `enabled: false`; authored Action Button specs preserve and export disabled state.", {
         type: boolean,
         example: false,
         source: "blueprint-library-browse-arrow-disabled"
       }),
-      field("icons", "hardcoded", "The web inspector uses Lucide icons as stand-ins; actual Factorio sprites are not vendored."),
-      field("Lua export", "planned", "Header actions are captured but not yet part of the exported editor model.")
+      field("icons", "hardcoded", "The web renderer uses Lucide icons as stand-ins; actual Factorio sprites are not vendored."),
+      field("Lua export", "implemented", "Authored Action Buttons export as `button` elements with empty captions, selected style, stable `labtorio_*` tags, and optional disabled assignment.", {
+        type: string,
+        example: "tags = { labtorio_atom = \"action-button\", labtorio_action = \"search\" }"
+      })
     ],
     captures: [
       atomCapture({
@@ -1617,14 +1620,17 @@ export const factorioAtomRegistry = Object.freeze([
     ],
     tracking: {
       implemented: [
-        "Inspector navigation uses a CSS approximation of the square frame action button shape."
+        "Inspector navigation uses a CSS approximation of the square frame action button shape.",
+        "Action Button is exposed in the builder palette as a leaf atom.",
+        "Action Button model fields include style variant, icon, action, enabled, and active.",
+        "Lua export writes stable action tags for authored Action Buttons."
       ],
       hardcoded: [
         "Lucide icons stand in for Factorio sprites.",
         "Browser button bevel is CSS-only and not yet generated from a graphical_set model."
       ],
       missing: [
-        "No exported model for header action buttons.",
+        "No generated Factorio sprite-button picture mapping.",
         "No graphical_set data structure for normal/hovered/clicked/disabled sprites."
       ]
     }

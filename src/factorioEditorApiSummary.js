@@ -24,6 +24,10 @@ function summarizeLayoutNode(node, parentId, index, depth, state) {
     ...(node.primitive ? { primitive: node.primitive } : {}),
     ...(node.style ? { style: node.style } : {}),
     ...(node.caption != null ? { caption: node.caption } : {}),
+    ...(node.icon ? { icon: node.icon } : {}),
+    ...(node.action ? { action: node.action } : {}),
+    ...(node.enabled != null ? { enabled: node.enabled } : {}),
+    ...(node.active != null ? { active: node.active } : {}),
     ...(node.direction ? { direction: node.direction } : {}),
     ...(node.size ? { size: cloneJson(node.size) } : {}),
     ...(luaVariableName ? { luaVariableName } : {})

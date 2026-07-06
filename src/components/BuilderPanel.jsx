@@ -15,6 +15,7 @@ import {
   writeBuilderPaletteDrag
 } from "../factorioLayoutBuilderDnd.js";
 import {
+  ACTION_BUTTON_ATOM_ID,
   BODY_LAYOUT_ROOT_ID,
   BUILDER_PALETTE_ATOMS,
   builderAtomCode,
@@ -525,6 +526,7 @@ function BuilderPaletteItem({
   paletteDraggingAtom
 }) {
   const anchor = {
+    [ACTION_BUTTON_ATOM_ID]: "action_button_palette_item",
     [FILLER_ATOM_ID]: "filler_palette_item",
     [HORIZONTAL_FLOW_ATOM_ID]: "horizontal_flow_palette_item",
     [LABEL_ATOM_ID]: "label_palette_item"

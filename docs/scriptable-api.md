@@ -115,6 +115,12 @@ Supported v0 commands:
 | `exportModZip` | Return the local preview mod zip bytes. |
 | `validate` | Return structured state diagnostics. |
 
+`insertAtom` accepts the current builder palette atoms. For `action-button`,
+callers may also provide `styleVariant` (`frame-action-button` or
+`close-button`), `icon` (`search`, `back`, `forward`, or `close`), `action`,
+`enabled`, and `active`. The exported Lua uses a Factorio `button` with stable
+`labtorio_*` tags; runtime click behavior remains user-owned hook/code work.
+
 ## Headless Runner
 
 Use the Node runner when a script needs to generate or revise a layout without
@@ -142,7 +148,7 @@ recognition.
 
 ## Examples
 
-Create a Window with a Frame, Horizontal Flow, Label, and Filler:
+Create a Window with authored palette atoms:
 
 ```sh
 npm run api:run -- \
@@ -179,6 +185,14 @@ const result = window.labtorioEditorApi.runAll([
   { type: "insertAtom", atom: "horizontal-flow", parentId: "gui_frame_1" },
   { type: "insertAtom", atom: "label", parentId: "gui_horizontal_flow_2" },
   { type: "editCaption", nodeId: "gui_label_3", caption: "Dispatch" },
+  {
+    type: "insertAtom",
+    atom: "action-button",
+    parentId: "gui_horizontal_flow_2",
+    styleVariant: "close-button",
+    action: "close-window",
+    enabled: true
+  },
   { type: "setLuaVariableName", nodeId: "gui_label_3", name: "dispatch_label" },
   { type: "exportLua" }
 ]);
@@ -196,7 +210,8 @@ Lua output, and preview mod export as usual.
 
 ## Current Limits
 
-The v0 API does not create new atom types beyond the existing builder palette,
-does not expose a remote transport, does not create an audit trail for scripted
-edits, and does not generate Lua behavior handlers. Behavior intent should use
-the package hook metadata contract from [factorio-mod-export.md](factorio-mod-export.md).
+The v0 API creates only the existing builder palette atoms, not arbitrary
+Factorio primitives, does not expose a remote transport, does not create an
+audit trail for scripted edits, and does not generate Lua behavior handlers.
+Behavior intent should use the package hook metadata contract from
+[factorio-mod-export.md](factorio-mod-export.md).

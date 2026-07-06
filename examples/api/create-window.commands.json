@@ -40,6 +40,13 @@
       "parentId": "gui_horizontal_flow_2"
     },
     {
+      "type": "insertAtom",
+      "atom": "action-button",
+      "parentId": "gui_horizontal_flow_2",
+      "styleVariant": "close-button",
+      "action": "close-window"
+    },
+    {
       "type": "resizeNode",
       "nodeId": "gui_frame_1",
       "minimalWidth": 240,

@@ -15,10 +15,11 @@ mutates the shared GUI model with approved primitives.
 
 The real-game split reference is a Window body `agui::HorizontalFlow` whose
 direct children are `agui::Frame` elements. The editor therefore treats Flow,
-Frame, Label, and Filler as separate Factorio GUI element atoms: Flow owns
-ordered child layout and spacing, Frame owns the visible split/container
-surface, Label owns text caption content, and Filler owns generic
-`empty-widget` spacer behavior.
+Frame, Label, Filler, and Action Button as separate Factorio GUI element atoms:
+Flow owns ordered child layout and spacing, Frame owns the visible
+split/container surface, Label owns text caption content, Filler owns generic
+`empty-widget` spacer behavior, and Action Button owns stable action metadata
+for small square controls.
 
 Freeform pixel dragging remains out of scope. Drag/drop in this slice means
 choosing a parent flow and ordered insertion index.
@@ -41,22 +42,22 @@ under a proposed parent in the constrained recursive layout model.
 - Add a Frame to the Window body.
 - Add a nested Horizontal Flow inside a user-created Frame.
 - Add a Frame inside a user-created Horizontal Flow.
-- Add a Filler spacer to the Window body, user-created Frame, or user-created
-  Horizontal Flow.
+- Add a Filler spacer or Action Button to the Window body, user-created Frame,
+  or user-created Horizontal Flow.
 - Add a Label to the Window body, user-created Frame, or user-created
   Horizontal Flow and edit its caption from the Inspector, component tree, or
   Select-mode canvas double-click.
 - Reorder authored atoms across the body and compatible nested containers.
-- Remove a Frame, Horizontal Flow, Label, or Filler subtree.
+- Remove a Frame, Horizontal Flow, Label, Filler, or Action Button subtree.
 - Copy, cut, and paste an authored atom subtree using visible Builder row
   copy/paste actions or `Ctrl/Cmd+C`, `Ctrl/Cmd+X`, and `Ctrl/Cmd+V`.
 - Undo and redo authored editor/model changes with visible controls or
   `Ctrl/Cmd+Z`, `Ctrl/Cmd+Shift+Z`, and `Ctrl/Cmd+Y`.
 - Select a builder row and inspect the same model node in the inspector,
   Builder tree, canvas, and Lua output.
-- Navigate implemented Frame, Horizontal Flow, Label, and Filler children from
-  the Inspector. Child rows display `frame`, `flow.horizontal`, `label`, or
-  `empty-widget` and target the child node instead of using a missing
+- Navigate implemented Frame, Horizontal Flow, Label, Filler, and Action Button
+  children from the Inspector. Child rows display `frame`, `flow.horizontal`,
+  `label`, `empty-widget`, or `button` and target the child node instead of using a missing
   placeholder.
 
 ## Information Architecture
@@ -68,7 +69,7 @@ control rail. Its default desktop structure is:
 [Top command bar]
   editable Window title, body-flow toggle, undo, redo, export drawer toggle,
   create/recreate Window, reset
-  [Components: drag/drop Frame, Horizontal Flow, Label, Filler]
+  [Components: drag/drop Frame, Horizontal Flow, Label, Filler, Action Button]
 
 [Tool strip]
   [Tools: Select, Inspect, Resize]
@@ -96,8 +97,8 @@ control rail. Its default desktop structure is:
 ```
 
 The canvas remains the visual preview. It accepts legal drops into the Window
-body, user-created Frames, and user-created Horizontal Flows. Label and Filler
-are leaves and do not expose child drop targets. The Window
+body, user-created Frames, and user-created Horizontal Flows. Label, Filler,
+and Action Button are leaves and do not expose child drop targets. The Window
 root/header/titlebar shell can be shown in the component tree when the Settings
 toggle in the Properties tab is enabled; those generated shell rows are locked.
 
@@ -143,7 +144,7 @@ Select, Move, Inspect, and Resize are exclusive canvas tools. Select is the
 default passive pointer mode: canvas clicks do not change inspected selection or
 switch the properties tab, and the preview remains available for normal
 interactions such as Window dragging. Move makes authored Frame, Horizontal
-Flow, Label, and Filler atoms draggable on the canvas, using the same active
+Flow, Label, Filler, and Action Button atoms draggable on the canvas, using the same active
 parent highlight, ghost preview, `{parentId, index}` target, and structural
 constraints as palette insertion and Builder tree moves. Inspect enables
 Ctrl+F6-style hover/click inspection and routes facts to the Factorio tab.
@@ -217,11 +218,13 @@ capability metadata. Frame hydrates to `type = "frame"` and
 `direction = "horizontal"`, and `style = "horizontal_flow"`. Label hydrates to
 `type = "label"`, `style = "label"`, and an editable `caption`. Filler hydrates
 to `type = "empty-widget"`, `style = "draggable_space"`, `role: spacer`,
-stretch flags, and `ignored_by_interaction = true`.
+stretch flags, and `ignored_by_interaction = true`. Action Button hydrates to
+`type = "button"`, `style = "frame_action_button"` or `close_button`, stable
+action tags, and an optional disabled assignment.
 
 Renderer CSS reads those hydrated style facts through custom properties. Lua
 export writes the same supported style/add assignments onto editor-created
-Frames, Horizontal Flows, Labels, and Fillers, preserving current 1:1
+Frames, Horizontal Flows, Labels, Fillers, and Action Buttons, preserving current 1:1
 editor-to-Lua compatibility for this slice without treating CSS as source of
 truth.
 
@@ -251,7 +254,7 @@ paste.
 
 ## Clipboard Rules
 
-- Copy is available only for authored Frame, Horizontal Flow, Label, and Filler rows.
+- Copy is available only for authored Frame, Horizontal Flow, Label, Filler, and Action Button rows.
   Generated shell rows and `gui_window_body` cannot be copied.
 - Paste is available on `gui_window_body` and authored rows only when the copied
   subtree atom can be placed according to the same parent capability rules as
@@ -299,8 +302,8 @@ paste.
 - Tree row drops move an existing spec through Headless Tree's ordered target.
 - Legal parents are declared by atom capability metadata. `gui_window_body`
   accepts implemented authored atoms. User-created Frames and Horizontal Flows
-  accept Frame, Horizontal Flow, Label, and Filler children. Label and Filler
-  are leaves and accept no children.
+  accept Frame, Horizontal Flow, Label, Filler, and Action Button children.
+  Label, Filler, and Action Button are leaves and accept no children.
 - Illegal parents include the Window root, titlebar, title label, drag filler,
   self, and descendants of the moved source.
 - The Builder tree starts from `gui_window_body` by default. When the generated
@@ -309,8 +312,8 @@ paste.
   locked shell node that can receive authored children, because the Window
   shell owns that Factorio body flow.
 - `gui_window_body` is horizontal or vertical based on the Window creation
-  action. The body can contain authored Frame, Horizontal Flow, Label, and Filler
-  nodes.
+  action. The body can contain authored Frame, Horizontal Flow, Label, Filler,
+  and Action Button nodes.
 - Frames are vertical containers in this model. Multiple Horizontal Flow
   children inside the same Frame stack vertically; each Horizontal Flow lays out
   its own children left-to-right.
@@ -334,8 +337,9 @@ paste.
   feedback only. Canvas hit/collision geometry must not paint layout feedback.
 - Canvas hover previews must use the same flex sizing contract as the atom that
   will exist after drop. Highlight paint must not extend the future node's
-  bounds. Previews are atom render states: Frame, Horizontal Flow, Label, and Filler
-  previews render through the same shells as their real nodes.
+  bounds. Previews are atom render states: Frame, Horizontal Flow, Label,
+  Filler, and Action Button previews render through the same shells as their
+  real nodes.
 - Canvas Move drags use the same canvas drop targets as palette drags, but
   commit through `moveLayoutNode` so the original node id, subtree, caption,
   size, Lua variable name, and export order move together.
@@ -379,8 +383,9 @@ paste.
 | `nested-split` | Frame -> Horizontal Flow -> Frame | Nested split remains model-consistent and exportable. |
 | `label-caption` | Authored Label in body, Frame, or Horizontal Flow | Label is visible, selectable, movable, removable, exports as `label`, rejects children, and owns editable caption text through the component-tree edit action, Factorio Inspector caption row, and Select-mode canvas double-click. |
 | `filler-spacer` | Authored Filler in body, Frame, or Horizontal Flow | Filler is visible, selectable, movable, removable, exports as `empty-widget`, and rejects children. |
+| `action-button` | Authored Action Button in body, Frame, or Horizontal Flow | Action Button is visible, selectable, movable, removable, exports as `button` with stable action tags, and rejects children. |
 | `cross-parent-move` | Two root Frames, one nested Frame | Tree drag can move a Frame between body and another compatible flow, preserving order. |
-| `canvas-move-authored-atoms` | Root Frame, nested Horizontal Flow, Label, Filler, and second root Frame | Move tool can reorder a root Frame, reparent the Horizontal Flow subtree, move Label/Filler atoms, reject descendant drops, and keep Builder tree, Lua, localStorage, and undo/redo synchronized. |
+| `canvas-move-authored-atoms` | Root Frame, nested Horizontal Flow, Label, Filler, Action Button, and second root Frame | Move tool can reorder a root Frame, reparent the Horizontal Flow subtree, move Label/Filler/Action Button atoms, reject descendant drops, and keep Builder tree, Lua, localStorage, and undo/redo synchronized. |
 | `invalid-descendant-drop` | Parent with child | Dragging parent into its child is rejected and keeps the model unchanged. |
 | `copy-paste-subtree` | Frame -> Horizontal Flow -> two Frames, copied from the root Frame | Paste creates a sibling subtree with fresh ids, selects the pasted root, updates Lua output/localStorage, and leaves copied Lua variable overrides behind. |
 | `undo-redo-authored-state` | Window with authored layout, size, title, settings, and Lua aliases | Undo and redo restore shared model state across canvas, Builder tree, Inspector selection, Lua output, and localStorage while excluding transient view state. |
@@ -411,6 +416,7 @@ paste.
 - `horizontal_flow_palette_item`
 - `label_palette_item`
 - `filler_palette_item`
+- `action_button_palette_item`
 - `builder_body_tree`
 - `builder_tree_drag_line`
 - `builder_tree_item_<node_id>`
@@ -428,10 +434,11 @@ paste.
 - `gui_horizontal_flow_N` for editor-created Horizontal Flow nodes
 - `gui_label_N` for editor-created Label nodes
 - `gui_filler_N` for editor-created Filler nodes
+- `gui_action_button_N` for editor-created Action Button nodes
 
 ## Visual Gate
 
-Before expanding to Action Button or additional Frame-style insertion, verify:
+Before expanding to additional Frame-style insertion or more control atoms, verify:
 
 - Headless Tree drag-line placement is visible in the builder list;
 - canvas ghost placement expands smoothly so affected sibling flows slide into

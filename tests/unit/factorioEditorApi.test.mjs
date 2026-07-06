@@ -9,7 +9,11 @@ import {
   runFactorioEditorCommands,
   validateFactorioEditorApiState
 } from "../../src/factorioEditorApi.js";
-import { BODY_LAYOUT_ROOT_ID } from "../../src/factorioLayoutTree.js";
+import {
+  ACTION_BUTTON_ATOM_ID,
+  BODY_LAYOUT_ROOT_ID,
+  CLOSE_ACTION_BUTTON_STYLE_VARIANT
+} from "../../src/factorioLayoutTree.js";
 
 test("runFactorioEditorCommands builds a reviewable layout through structured commands", () => {
   const result = runFactorioEditorCommands({}, [
@@ -62,6 +66,15 @@ test("runFactorioEditorCommands builds a reviewable layout through structured co
       name: "dispatch_label"
     },
     {
+      type: FACTORIO_EDITOR_API_COMMANDS.INSERT_ATOM,
+      atom: ACTION_BUTTON_ATOM_ID,
+      parentId: "gui_horizontal_flow_2",
+      styleVariant: CLOSE_ACTION_BUTTON_STYLE_VARIANT,
+      action: "close-window",
+      enabled: false,
+      active: true
+    },
+    {
       type: FACTORIO_EDITOR_API_COMMANDS.EXPORT_LUA
     }
   ]);
@@ -78,8 +91,19 @@ test("runFactorioEditorCommands builds a reviewable layout through structured co
     minimalHeight: 140
   });
   assert.equal(result.state.currentWindow.luaVariableNames.gui_label_3, "dispatch_label");
+  const actionButton = result.state.currentWindow.layoutChildren[1].children[0].children[1];
+  assert.equal(actionButton.id, "gui_action_button_5");
+  assert.equal(actionButton.atom, ACTION_BUTTON_ATOM_ID);
+  assert.equal(actionButton.styleVariant, CLOSE_ACTION_BUTTON_STYLE_VARIANT);
+  assert.equal(actionButton.icon, "close");
+  assert.equal(actionButton.action, "close-window");
+  assert.equal(actionButton.enabled, false);
+  assert.equal(actionButton.active, true);
   assert.match(result.results.at(-1).exports.lua, /local dispatch_label =/);
   assert.match(result.results.at(-1).exports.lua, /caption = "Dispatch"/);
+  assert.match(result.results.at(-1).exports.lua, /style = "close_button"/);
+  assert.match(result.results.at(-1).exports.lua, /labtorio_action = "close-window"/);
+  assert.match(result.results.at(-1).exports.lua, /gui_action_button_5\.enabled = false/);
 });
 
 test("runFactorioEditorCommands keeps batches atomic when validation fails", () => {

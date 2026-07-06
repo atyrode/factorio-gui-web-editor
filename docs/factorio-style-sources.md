@@ -116,8 +116,10 @@ the committed artifact is `src/generated/factorioStyleCatalog.generated.json`.
 
 The generated catalog is intentionally narrow. It includes selected GUI styles
 and model-safe fields such as type, parent, padding, margin, spacing, size,
-font/color references, stretch/squash flags, and child style specs. It excludes
-asset-bearing fields such as sprite filenames, sprite positions, raw
+font/color references, stretch/squash flags, and child style specs. The current
+selection covers Label, Filler, Frame, Flow, and Action Button sources,
+including `button`, `frame_button`, `frame_action_button`, and `close_button`.
+It excludes asset-bearing fields such as sprite filenames, sprite positions, raw
 `graphical_set` payloads, sounds, atlas rectangles, and image data. It validates
 declared prototype facts only; it does not prove rendered pixels, shadows,
 clip/content boxes, hover geometry, UI-scale transforms, or other

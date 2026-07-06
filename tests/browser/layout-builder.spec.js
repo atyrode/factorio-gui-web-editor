@@ -859,13 +859,19 @@ test.describe("Layout builder canvas preview", () => {
       .toContainText("factorio-style-catalog.v0");
     await expect(evidence.locator('[data-anchor="atlas_style_evidence_source"]'))
       .toContainText("2.0.76");
-    await expect(evidence.locator("[data-evidence-style]")).toHaveCount(16);
+    await expect(evidence.locator("[data-evidence-style]")).toHaveCount(18);
     await expect(
       evidence.locator('[data-evidence-style="frame_header_flow"] [data-evidence-section="catalog"]')
     ).toContainText("horizontal_spacing");
     await expect(
       evidence.locator('[data-evidence-style="frame_header_flow"] [data-evidence-section="browser"]')
     ).toContainText("captured_spacing");
+    await expect(
+      evidence.locator('[data-evidence-style="frame_action_button"] [data-evidence-section="catalog"]')
+    ).toContainText("button_style");
+    await expect(
+      evidence.locator('[data-evidence-style="frame_action_button"] [data-evidence-section="browser"]')
+    ).toContainText("content_size");
     await expect(
       evidence.locator('[data-evidence-style="draggable_space_header"] [data-evidence-section="gaps"]')
     ).toContainText("asset-backed drawing data");
@@ -1209,6 +1215,7 @@ test.describe("Layout builder canvas preview", () => {
     await expect(page.locator('[data-anchor="horizontal_flow_palette_item"]')).toBeVisible();
     await expect(page.locator('[data-anchor="label_palette_item"]')).toBeVisible();
     await expect(page.locator('[data-anchor="filler_palette_item"]')).toBeVisible();
+    await expect(page.locator('[data-anchor="action_button_palette_item"]')).toBeVisible();
   });
 
   test("component tree scrollbar has a dedicated right gutter", async ({ page }) => {
@@ -1869,6 +1876,7 @@ test.describe("Layout builder canvas preview", () => {
     await expect(page.locator('[data-anchor="horizontal_flow_palette_item"]')).toBeVisible();
     await expect(page.locator('[data-anchor="label_palette_item"]')).toBeVisible();
     await expect(page.locator('[data-anchor="filler_palette_item"]')).toBeVisible();
+    await expect(page.locator('[data-anchor="action_button_palette_item"]')).toBeVisible();
 
     await dragHorizontalFlowPaletteToFrame(page);
 
@@ -1925,6 +1933,53 @@ test.describe("Layout builder canvas preview", () => {
     await expect(luaOutput).toContainText("ignored_by_interaction = true");
     await expect(luaOutput).toContainText("gui_filler_5.style.horizontally_stretchable = true");
     await expect(luaOutput).toContainText("gui_filler_5.style.vertically_stretchable = true");
+  });
+
+  test("palette can insert authored Action Button into body, Frame, and Horizontal Flow", async ({ page }) => {
+    await seedEditorState(page, {
+      ...ONE_FRAME_STATE,
+      showLuaOutput: true
+    });
+
+    await dropPaletteTileOverTreeRow(page, "action_button_palette_item", "gui_window_body");
+    await dropPaletteTileOverTreeRow(page, "action_button_palette_item", "gui_frame_1");
+    await dropPaletteTileOverTreeRow(page, "horizontal_flow_palette_item", "gui_frame_1");
+    await dropPaletteTileOverTreeRow(page, "action_button_palette_item", "gui_horizontal_flow_4");
+
+    const bodyAction = page.locator(
+      '[data-anchor="gui_window_body"] > [data-anchor="gui_action_button_2"]'
+    );
+    const frameAction = page.locator(
+      '[data-anchor="gui_frame_1"] > [data-anchor="gui_action_button_3"]'
+    );
+    const flowAction = page.locator(
+      '[data-anchor="gui_horizontal_flow_4"] > [data-anchor="gui_action_button_5"]'
+    );
+    for (const actionButton of [bodyAction, frameAction, flowAction]) {
+      await expect(actionButton).toBeVisible();
+      await expect(actionButton).toHaveAttribute("data-fx-atom", "action-button");
+      await expect(actionButton).toHaveAttribute("data-fx-primitive", "button");
+      await expect(actionButton).toHaveAttribute("data-fx-class", "agui::ActionButton");
+      await expect(actionButton).toHaveAttribute("data-fx-style", "frame_action_button");
+      await expect(actionButton).toHaveAttribute("data-fx-role", "header-action");
+      await expect(actionButton).toHaveAttribute("data-fx-action", "search");
+      await expect(actionButton).toHaveAttribute("data-fx-icon", "search");
+      await expect(actionButton).toHaveAttribute("data-fx-enabled", "true");
+      await expect(actionButton).toHaveAttribute("data-fx-active", "false");
+      await expect(actionButton).toHaveAttribute("data-fx-width", "36");
+      await expect(actionButton).toHaveAttribute("data-fx-height", "36");
+    }
+
+    await expect(page.locator('[data-anchor="builder_tree_item_gui_action_button_5"]'))
+      .toHaveClass(/is-selected/);
+    const luaOutput = page.locator(".fx-editor-output__code code");
+    await expect(luaOutput).toContainText('local gui_action_button_2 = gui_window_body.add{');
+    await expect(luaOutput).toContainText('local gui_action_button_3 = gui_frame_1.add{');
+    await expect(luaOutput).toContainText('local gui_action_button_5 = gui_horizontal_flow_4.add{');
+    await expect(luaOutput).toContainText('type = "button"');
+    await expect(luaOutput).toContainText('style = "frame_action_button"');
+    await expect(luaOutput).toContainText('labtorio_atom = "action-button"');
+    await expect(luaOutput).toContainText('labtorio_action = "search"');
   });
 
   test("palette can insert authored Label and edit its caption", async ({ page }) => {

@@ -10,6 +10,7 @@ export {
   VERTICAL_FLOW_DIRECTION,
   WINDOW_SIZE_LIMITS
 } from "./factorioModel.js";
+import { ACTION_BUTTON_ATOM_ID } from "./factorioLayoutTree.js";
 import { luaDefaultVariableName } from "./factorioLuaNames.js";
 
 function luaString(value) {
@@ -32,6 +33,18 @@ function luaValue(value) {
   return luaString(value);
 }
 
+function luaTableKey(key) {
+  return /^[a-zA-Z_][a-zA-Z0-9_]*$/.test(key) ? key : `[${luaString(key)}]`;
+}
+
+function luaInlineTable(fields) {
+  const entries = Object.entries(fields)
+    .filter(([, value]) => value != null)
+    .map(([key, value]) => `${luaTableKey(key)} = ${luaValue(value)}`);
+
+  return `{ ${entries.join(", ")} }`;
+}
+
 function addOptionLines(node, indent) {
   const addOptions = node?.addOptions ?? {};
   const lines = [];
@@ -40,7 +53,24 @@ function addOptionLines(node, indent) {
     lines.push(`${indent}  ignored_by_interaction = ${luaValue(addOptions.ignoredByInteraction)},`);
   }
 
+  if (node?.atom === ACTION_BUTTON_ATOM_ID) {
+    lines.push(`${indent}  tags = ${luaInlineTable({
+      labtorio_atom: ACTION_BUTTON_ATOM_ID,
+      labtorio_action: node.action,
+      labtorio_icon: node.icon,
+      labtorio_active: Boolean(node.active)
+    })},`);
+  }
+
   return lines;
+}
+
+function postAddAssignmentLines(variableName, node) {
+  if (node?.atom === ACTION_BUTTON_ATOM_ID && node.enabled === false) {
+    return [`  ${variableName}.enabled = false`];
+  }
+
+  return [];
 }
 
 function styleAssignmentLines(variableName, node) {
@@ -96,6 +126,7 @@ function renderLayoutNodeLua(parentVariableName, node, depth = 1) {
   const indent = "  ".repeat(depth);
   const variableName = nodeVariableName(node);
   const styleLines = styleAssignmentLines(variableName, node)
+    .concat(postAddAssignmentLines(variableName, node))
     .map((line) => `${indent}${line.trimStart()}`)
     .join("\n");
   const childLines = (node.children ?? [])
@@ -104,9 +135,11 @@ function renderLayoutNodeLua(parentVariableName, node, depth = 1) {
   const directionLine = node.direction
     ? `${indent}  direction = ${luaString(node.direction)},\n`
     : "";
-  const captionLine = node.caption != null
-    ? `${indent}  caption = ${luaString(node.caption)},\n`
-    : "";
+  const captionLine = node.atom === ACTION_BUTTON_ATOM_ID
+    ? `${indent}  caption = "",\n`
+    : node.caption != null
+      ? `${indent}  caption = ${luaString(node.caption)},\n`
+      : "";
   const addOptionsLines = addOptionLines(node, indent);
   const addOptionsBlock = addOptionsLines.length
     ? `${addOptionsLines.join("\n")}\n`
