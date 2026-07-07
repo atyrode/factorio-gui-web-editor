@@ -392,7 +392,13 @@ function insertAtomCommand(state, command) {
     const atom = command.atom ??
       defaultLayoutChildAtom(layoutState.layoutChildren, parentId) ??
       FRAME_ATOM_ID;
-    const node = createLayoutSpec(atom, layoutState.nextLayoutNodeNumber);
+    const node = createLayoutSpec(atom, layoutState.nextLayoutNodeNumber, {
+      action: command.action,
+      active: command.active,
+      enabled: command.enabled,
+      icon: command.icon,
+      styleVariant: command.styleVariant
+    });
 
     if (!node) {
       return {

@@ -84,6 +84,11 @@ Filler maps to the official Factorio `empty-widget` primitive. The generated
 Window titlebar uses one Filler instance with `style: draggable_space_header`
 and `role: header-filler`; generic spacer roles such as `pusher` or `spacer`
 remain future authored layout variants, not separate atom identities.
+Action Button maps to the official Factorio `button` primitive for the current
+export slice. Authored Action Button specs use `style: frame_action_button` by
+default, may use the `close_button` variant, and keep stable `icon`, `action`,
+`enabled`, and `active` metadata. The browser uses local icon stand-ins; Wube
+sprites and graphical sets are not vendored.
 
 Current Horizontal Flow model nodes keep:
 
@@ -127,6 +132,16 @@ nested Horizontal Flow specs:
   atom: horizontal-flow
   styleVariant: generic-horizontal-flow
   children: ordered nested Frame specs
+
+Action Button specs:
+  id: gui_action_button_N
+  atom: action-button
+  styleVariant: frame-action-button or close-button
+  icon: search, back, forward, or close
+  action: stable lower-kebab action id
+  enabled: boolean initial enabled state
+  active: boolean active/toggled metadata
+  children: always empty
 
 layout spec size:
   optional per-node authored LuaStyle size override
@@ -229,11 +244,19 @@ ordered implemented children. Editor-created Label specs hydrate to
 Filler specs hydrate to
 `primitive: empty-widget`, `style: draggable_space`, `role: spacer`, stretch
 flags, and `ignored_by_interaction = true`.
+Editor-created Action Button specs hydrate to `primitive: button`, `style:
+frame_action_button` or `close_button`, `className: agui::ActionButton`, a
+captured `36 x 36` reference size, `24 x 24` icon content size, and model-owned
+`icon`, `action`, `enabled`, and `active` fields. Lua export writes an empty
+caption, the selected style, stable `tags` with `labtorio_atom`,
+`labtorio_action`, `labtorio_icon`, and `labtorio_active`, and an explicit
+`.enabled = false` assignment when needed. Runtime click behavior remains a
+behavior-hook concern rather than generated imperative code.
 
 Legal parents are declared by builder atom capability metadata. The Window body
 accepts implemented authored atoms. Frame and Horizontal Flow accept Frame,
-Horizontal Flow, Label, and Filler children. Label and Filler are leaves and
-accept no children.
+Horizontal Flow, Label, Filler, and Action Button children. Label, Filler, and
+Action Button are leaves and accept no children.
 The old Frame -> Horizontal Flow -> Frame alternation was a temporary
 implementation slice, not a Factorio rule. The generated Window title label
 uses the Factorio `label` primitive with `style: frame_title` and

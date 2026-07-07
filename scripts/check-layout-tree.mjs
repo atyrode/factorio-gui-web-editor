@@ -5,8 +5,12 @@ import { readFileSync } from "node:fs";
 import { strFromU8, unzipSync } from "fflate";
 
 import {
+  ACTION_BUTTON_ATOM_ID,
+  CLOSE_ACTION_BUTTON_STYLE_VARIANT,
   BODY_LAYOUT_ROOT_ID,
+  BUILDER_PALETTE_ATOMS,
   FILLER_ATOM_ID,
+  FRAME_ACTION_BUTTON_STYLE_VARIANT,
   FRAME_ATOM_ID,
   GENERIC_FILLER_STYLE_VARIANT,
   GENERIC_LABEL_STYLE_VARIANT,
@@ -15,9 +19,11 @@ import {
   HORIZONTAL_FLOW_ATOM_ID,
   LABEL_ATOM_ID,
   builderAtomMetadata,
+  builderAtomPaletteAnchor,
   canLayoutAtomHaveChildren,
   canDropLayoutNode,
   canParentAcceptAtom,
+  createActionButtonSpec,
   createFillerSpec,
   createFrameSpec,
   createHorizontalFlowSpec,
@@ -64,6 +70,24 @@ import {
   FACTORIO_PACKAGE_OWNER_GENERATED
 } from "../src/factorioPackageManifest.js";
 import { factorioAtomRegistry } from "../src/factorioAtomRegistry.js";
+
+function atomRegistryEntry(id) {
+  const entry = factorioAtomRegistry.find((atom) => atom.id === id);
+  assert.ok(entry, `Missing atom registry entry: ${id}`);
+  return entry;
+}
+
+function registryText(atom) {
+  return JSON.stringify({
+    availability: atom.availability,
+    summary: atom.summary,
+    fields: atom.fields.map((field) => ({
+      name: field.name,
+      note: field.note
+    })),
+    tracking: atom.tracking
+  });
+}
 
 function ids(nodes) {
   return nodes.map((node) => node.id);
@@ -184,6 +208,62 @@ assert.equal(canLayoutAtomHaveChildren(FRAME_ATOM_ID), true);
 assert.equal(canLayoutAtomHaveChildren(HORIZONTAL_FLOW_ATOM_ID), true);
 assert.equal(canLayoutAtomHaveChildren(LABEL_ATOM_ID), false);
 assert.equal(canLayoutAtomHaveChildren(FILLER_ATOM_ID), false);
+assert.equal(canLayoutAtomHaveChildren(ACTION_BUTTON_ATOM_ID), false);
+
+const builderPaletteAtomsFromRegistry = factorioAtomRegistry
+  .filter((atom) => atom.builder.palette)
+  .map((atom) => atom.id)
+  .sort();
+assert.deepEqual(builderPaletteAtomsFromRegistry, [...BUILDER_PALETTE_ATOMS].sort());
+
+const builderPaletteAnchors = BUILDER_PALETTE_ATOMS.map((atom) => {
+  const metadata = builderAtomMetadata(atom);
+  const registryEntry = atomRegistryEntry(atom);
+
+  assert.equal(
+    registryEntry.builder.status,
+    "implemented",
+    `${atom} registry builder status must be implemented`
+  );
+  assert.equal(registryEntry.builder.palette, true, `${atom} must be palette exposed`);
+  assert.ok(metadata, `${atom} needs builder metadata`);
+  assert.equal(metadata.atom, atom, `${atom} builder metadata atom id must match`);
+  assert.equal(typeof metadata.paletteLabel, "string", `${atom} needs a palette label`);
+  assert.notEqual(metadata.paletteLabel.trim(), "", `${atom} palette label cannot be empty`);
+  assert.equal(typeof metadata.paletteCode, "string", `${atom} needs a palette code`);
+  assert.notEqual(metadata.paletteCode.trim(), "", `${atom} palette code cannot be empty`);
+  assert.equal(
+    builderAtomPaletteAnchor(atom),
+    metadata.paletteAnchor,
+    `${atom} palette anchor helper must return metadata anchor`
+  );
+  assert.match(
+    metadata.paletteAnchor,
+    /^[a-z0-9_]+_palette_item$/,
+    `${atom} palette anchor must be a stable data-anchor`
+  );
+
+  return metadata.paletteAnchor;
+});
+assert.equal(
+  new Set(builderPaletteAnchors).size,
+  builderPaletteAnchors.length,
+  "Builder palette anchors must be unique"
+);
+
+for (const atom of factorioAtomRegistry) {
+  if (/builder palette/i.test(registryText(atom))) {
+    assert.equal(
+      atom.builder.palette,
+      true,
+      `${atom.id} mentions builder palette but is not marked builder.palette`
+    );
+  }
+}
+const genericButtonAtom = atomRegistryEntry("button");
+assert.equal(genericButtonAtom.builder.status, "planned");
+assert.equal(genericButtonAtom.builder.palette, false);
+
 assert.deepEqual(builderAtomMetadata(LABEL_ATOM_ID).createSpec(41), {
   id: "gui_label_41",
   atom: LABEL_ATOM_ID,
@@ -197,6 +277,31 @@ assert.deepEqual(builderAtomMetadata(FILLER_ATOM_ID).createSpec(42), {
   styleVariant: GENERIC_FILLER_STYLE_VARIANT,
   children: []
 });
+assert.deepEqual(builderAtomMetadata(ACTION_BUTTON_ATOM_ID).createSpec(43), {
+  id: "gui_action_button_43",
+  atom: ACTION_BUTTON_ATOM_ID,
+  styleVariant: FRAME_ACTION_BUTTON_STYLE_VARIANT,
+  icon: "search",
+  action: "search",
+  enabled: true,
+  active: false,
+  children: []
+});
+assert.deepEqual(createActionButtonSpec(44, {
+  styleVariant: CLOSE_ACTION_BUTTON_STYLE_VARIANT,
+  action: "Close Window",
+  enabled: false,
+  active: true
+}), {
+  id: "gui_action_button_44",
+  atom: ACTION_BUTTON_ATOM_ID,
+  styleVariant: CLOSE_ACTION_BUTTON_STYLE_VARIANT,
+  icon: "close",
+  action: "close-window",
+  enabled: false,
+  active: true,
+  children: []
+});
 assert.equal(canParentAcceptAtom(normalized.layoutChildren, BODY_LAYOUT_ROOT_ID, FRAME_ATOM_ID), true);
 assert.equal(
   canParentAcceptAtom(normalized.layoutChildren, BODY_LAYOUT_ROOT_ID, HORIZONTAL_FLOW_ATOM_ID),
@@ -204,10 +309,15 @@ assert.equal(
 );
 assert.equal(canParentAcceptAtom(normalized.layoutChildren, BODY_LAYOUT_ROOT_ID, FILLER_ATOM_ID), true);
 assert.equal(canParentAcceptAtom(normalized.layoutChildren, BODY_LAYOUT_ROOT_ID, LABEL_ATOM_ID), true);
+assert.equal(
+  canParentAcceptAtom(normalized.layoutChildren, BODY_LAYOUT_ROOT_ID, ACTION_BUTTON_ATOM_ID),
+  true
+);
 assert.equal(canParentAcceptAtom(normalized.layoutChildren, "gui_frame_1", FRAME_ATOM_ID), true);
 assert.equal(canParentAcceptAtom(normalized.layoutChildren, "gui_frame_1", HORIZONTAL_FLOW_ATOM_ID), true);
 assert.equal(canParentAcceptAtom(normalized.layoutChildren, "gui_frame_1", LABEL_ATOM_ID), true);
 assert.equal(canParentAcceptAtom(normalized.layoutChildren, "gui_frame_1", FILLER_ATOM_ID), true);
+assert.equal(canParentAcceptAtom(normalized.layoutChildren, "gui_frame_1", ACTION_BUTTON_ATOM_ID), true);
 assert.equal(canParentAcceptAtom(normalized.layoutChildren, "gui_horizontal_flow_6", FRAME_ATOM_ID), true);
 assert.equal(
   canParentAcceptAtom(normalized.layoutChildren, "gui_horizontal_flow_6", HORIZONTAL_FLOW_ATOM_ID),
@@ -215,8 +325,42 @@ assert.equal(
 );
 assert.equal(canParentAcceptAtom(normalized.layoutChildren, "gui_horizontal_flow_6", LABEL_ATOM_ID), true);
 assert.equal(canParentAcceptAtom(normalized.layoutChildren, "gui_horizontal_flow_6", FILLER_ATOM_ID), true);
+assert.equal(
+  canParentAcceptAtom(normalized.layoutChildren, "gui_horizontal_flow_6", ACTION_BUTTON_ATOM_ID),
+  true
+);
 assert.equal(canParentAcceptAtom(normalized.layoutChildren, "gui_filler_5", FRAME_ATOM_ID), false);
 assert.equal(canParentAcceptAtom(normalized.layoutChildren, "gui_filler_5", LABEL_ATOM_ID), false);
+assert.equal(canParentAcceptAtom(normalized.layoutChildren, "gui_filler_5", ACTION_BUTTON_ATOM_ID), false);
+
+const normalizedActionButton = normalizeLayoutState({
+  layoutChildren: [
+    {
+      id: "gui_action_button_1",
+      atom: ACTION_BUTTON_ATOM_ID,
+      styleVariant: CLOSE_ACTION_BUTTON_STYLE_VARIANT,
+      icon: "invalid-icon",
+      action: "Close Window",
+      enabled: false,
+      active: true,
+      children: [
+        {
+          id: "gui_label_2",
+          atom: LABEL_ATOM_ID,
+          children: []
+        }
+      ]
+    }
+  ]
+});
+assert.equal(normalizedActionButton.layoutChildren[0].id, "gui_action_button_1");
+assert.equal(normalizedActionButton.layoutChildren[0].styleVariant, CLOSE_ACTION_BUTTON_STYLE_VARIANT);
+assert.equal(normalizedActionButton.layoutChildren[0].icon, "close");
+assert.equal(normalizedActionButton.layoutChildren[0].action, "close-window");
+assert.equal(normalizedActionButton.layoutChildren[0].enabled, false);
+assert.equal(normalizedActionButton.layoutChildren[0].active, true);
+assert.deepEqual(normalizedActionButton.layoutChildren[0].children, []);
+assert.equal(normalizedActionButton.nextLayoutNodeNumber, 2);
 
 const normalizedSized = normalizeLayoutState({
   layoutChildren: [
@@ -274,6 +418,27 @@ assert.deepEqual(ids(firstChild(tree).children), [
 ]);
 assert.equal(tree[0].children[2].caption, "Label");
 
+const actionButton6 = createActionButtonSpec(6, {
+  styleVariant: CLOSE_ACTION_BUTTON_STYLE_VARIANT,
+  action: "Close Window",
+  enabled: false,
+  active: true
+});
+insertion = insertLayoutNode(tree, "gui_frame_1", 3, actionButton6);
+assert.equal(insertion.changed, true);
+tree = insertion.layoutChildren;
+assert.deepEqual(ids(firstChild(tree).children), [
+  "gui_horizontal_flow_2",
+  "gui_filler_4",
+  "gui_label_5",
+  "gui_action_button_6"
+]);
+assert.equal(tree[0].children[3].styleVariant, CLOSE_ACTION_BUTTON_STYLE_VARIANT);
+assert.equal(tree[0].children[3].icon, "close");
+assert.equal(tree[0].children[3].action, "close-window");
+assert.equal(tree[0].children[3].enabled, false);
+assert.equal(tree[0].children[3].active, true);
+
 const captionUpdate = updateLayoutNodeCaption(tree, "gui_label_5", "Power grid");
 assert.equal(captionUpdate.changed, true);
 tree = captionUpdate.layoutChildren;
@@ -284,7 +449,8 @@ assert.equal(insertion.changed, false);
 assert.deepEqual(ids(firstChild(tree).children), [
   "gui_horizontal_flow_2",
   "gui_filler_4",
-  "gui_label_5"
+  "gui_label_5",
+  "gui_action_button_6"
 ]);
 
 let sizeUpdate = updateLayoutNodeSize(tree, "gui_frame_3", {
@@ -304,19 +470,28 @@ assert.equal(canDropLayoutNode(tree, "gui_frame_3", BODY_LAYOUT_ROOT_ID), true);
 assert.equal(canDropLayoutNode(tree, "gui_horizontal_flow_2", BODY_LAYOUT_ROOT_ID), true);
 assert.equal(canDropLayoutNode(tree, null, BODY_LAYOUT_ROOT_ID, FILLER_ATOM_ID), true);
 assert.equal(canDropLayoutNode(tree, null, BODY_LAYOUT_ROOT_ID, LABEL_ATOM_ID), true);
+assert.equal(canDropLayoutNode(tree, null, BODY_LAYOUT_ROOT_ID, ACTION_BUTTON_ATOM_ID), true);
 assert.equal(canDropLayoutNode(tree, null, "gui_frame_1", FILLER_ATOM_ID), true);
 assert.equal(canDropLayoutNode(tree, null, "gui_frame_1", LABEL_ATOM_ID), true);
+assert.equal(canDropLayoutNode(tree, null, "gui_frame_1", ACTION_BUTTON_ATOM_ID), true);
 assert.equal(canDropLayoutNode(tree, null, "gui_horizontal_flow_2", FILLER_ATOM_ID), true);
 assert.equal(canDropLayoutNode(tree, null, "gui_horizontal_flow_2", LABEL_ATOM_ID), true);
+assert.equal(canDropLayoutNode(tree, null, "gui_horizontal_flow_2", ACTION_BUTTON_ATOM_ID), true);
 assert.equal(canDropLayoutNode(tree, null, "gui_filler_4", FRAME_ATOM_ID), false);
 assert.equal(canDropLayoutNode(tree, null, "gui_label_5", FRAME_ATOM_ID), false);
+assert.equal(canDropLayoutNode(tree, null, "gui_action_button_6", FRAME_ATOM_ID), false);
 
 let movement = moveLayoutNode(tree, "gui_frame_3", BODY_LAYOUT_ROOT_ID, 1);
 assert.equal(movement.changed, true);
 tree = movement.layoutChildren;
 assert.deepEqual(ids(tree), ["gui_frame_1", "gui_frame_3"]);
 assert.deepEqual(tree[1].size, { minimalWidth: 800, minimalHeight: 48 });
-assert.deepEqual(ids(tree[0].children), ["gui_horizontal_flow_2", "gui_filler_4", "gui_label_5"]);
+assert.deepEqual(ids(tree[0].children), [
+  "gui_horizontal_flow_2",
+  "gui_filler_4",
+  "gui_label_5",
+  "gui_action_button_6"
+]);
 
 let noOpMovement = moveLayoutNode(tree, "gui_frame_3", BODY_LAYOUT_ROOT_ID, 1);
 assert.equal(noOpMovement.changed, false);
@@ -329,7 +504,11 @@ movement = moveLayoutNode(tree, "gui_horizontal_flow_2", "gui_frame_3", 0);
 assert.equal(movement.changed, true);
 tree = movement.layoutChildren;
 assert.deepEqual(ids(tree), ["gui_frame_1", "gui_frame_3"]);
-assert.deepEqual(ids(tree[0].children), ["gui_filler_4", "gui_label_5"]);
+assert.deepEqual(ids(tree[0].children), [
+  "gui_filler_4",
+  "gui_label_5",
+  "gui_action_button_6"
+]);
 assert.deepEqual(ids(tree[1].children), ["gui_horizontal_flow_2"]);
 
 const removal = removeLayoutNode(tree, "gui_frame_1");
@@ -429,6 +608,32 @@ assert.equal(duplicatedLabel.node.id, "gui_label_20");
 assert.equal(duplicatedLabel.node.caption, "Copied label");
 assert.deepEqual(duplicatedLabel.node.children, []);
 assert.equal(duplicatedLabel.nextLayoutNodeNumber, 21);
+const duplicatedActionButton = duplicateLayoutSubtree(
+  clipboardState.layoutChildren,
+  {
+    atom: ACTION_BUTTON_ATOM_ID,
+    styleVariant: CLOSE_ACTION_BUTTON_STYLE_VARIANT,
+    icon: "close",
+    action: "close-window",
+    enabled: false,
+    active: true,
+    children: [
+      {
+        atom: FRAME_ATOM_ID,
+        children: []
+      }
+    ]
+  },
+  30
+);
+assert.equal(duplicatedActionButton.node.id, "gui_action_button_30");
+assert.equal(duplicatedActionButton.node.styleVariant, CLOSE_ACTION_BUTTON_STYLE_VARIANT);
+assert.equal(duplicatedActionButton.node.icon, "close");
+assert.equal(duplicatedActionButton.node.action, "close-window");
+assert.equal(duplicatedActionButton.node.enabled, false);
+assert.equal(duplicatedActionButton.node.active, true);
+assert.deepEqual(duplicatedActionButton.node.children, []);
+assert.equal(duplicatedActionButton.nextLayoutNodeNumber, 31);
 assert.deepEqual(
   resolveLayoutPasteTarget(clipboardState.layoutChildren, "gui_frame_1", FRAME_ATOM_ID),
   {
@@ -687,6 +892,65 @@ assert.match(
   /local gui_label_1 = gui_window_body\.add\{\n    type = "label",\n    name = "gui_label_1",\n    caption = "Power grid",\n    style = "label"\n  \}/
 );
 assert.equal(authoredLabelLua.includes("gui_label_1.style.font"), false);
+
+const authoredActionButtonModel = createWindowModel({
+  title: "Authored action model",
+  layoutChildren: [
+    {
+      id: "gui_action_button_1",
+      atom: ACTION_BUTTON_ATOM_ID,
+      styleVariant: CLOSE_ACTION_BUTTON_STYLE_VARIANT,
+      action: "close-window",
+      enabled: false,
+      active: true,
+      children: [
+        {
+          id: "gui_frame_99",
+          atom: FRAME_ATOM_ID,
+          children: []
+        }
+      ]
+    }
+  ]
+});
+const authoredActionButton = authoredActionButtonModel.root.children[1].children[0];
+assert.equal(authoredActionButton.id, "gui_action_button_1");
+assert.equal(authoredActionButton.atom, ACTION_BUTTON_ATOM_ID);
+assert.equal(authoredActionButton.primitive, "button");
+assert.equal(authoredActionButton.className, "agui::ActionButton");
+assert.equal(authoredActionButton.icon, "close");
+assert.equal(authoredActionButton.action, "close-window");
+assert.equal(authoredActionButton.enabled, false);
+assert.equal(authoredActionButton.active, true);
+assert.equal(authoredActionButton.style, "close_button");
+assert.equal(authoredActionButton.derivedFrom, "frame_action_button");
+assert.equal(authoredActionButton.styleReference.variantId, CLOSE_ACTION_BUTTON_STYLE_VARIANT);
+assert.equal(authoredActionButton.styleReference.parent, "frame_action_button");
+assert.equal(authoredActionButton.styleReference.width, 36);
+assert.equal(authoredActionButton.styleReference.contentSize.width, 24);
+assert.deepEqual(authoredActionButton.children, []);
+const authoredActionButtonInspectorRow = getWindowInspectorRows(authoredActionButtonModel)
+  .find((row) => row.id === "gui_action_button_1");
+assert.equal(authoredActionButtonInspectorRow.title, "class agui::ActionButton");
+assert.equal(authoredActionButtonInspectorRow.style, "Close button_style from generated Factorio style catalog");
+assert.equal(propertyValue(authoredActionButtonInspectorRow, "action"), "close-window");
+assert.equal(propertyValue(authoredActionButtonInspectorRow, "icon"), "close");
+assert.equal(propertyValue(authoredActionButtonInspectorRow, "enabled"), false);
+assert.equal(propertyValue(authoredActionButtonInspectorRow, "active"), true);
+assert.equal(propertyValue(authoredActionButtonInspectorRow, "width"), 36);
+assert.equal(propertyValue(authoredActionButtonInspectorRow, "height"), 36);
+assert.equal(propertyValue(authoredActionButtonInspectorRow, "content_size"), "{24, 24}");
+const authoredActionButtonLua = renderWindowLua(authoredActionButtonModel);
+assert.ok(authoredActionButtonLua.includes('local gui_action_button_1 = gui_window_body.add{'));
+assert.ok(authoredActionButtonLua.includes('type = "button"'));
+assert.ok(authoredActionButtonLua.includes('name = "gui_action_button_1"'));
+assert.ok(authoredActionButtonLua.includes('caption = ""'));
+assert.ok(authoredActionButtonLua.includes('style = "close_button"'));
+assert.ok(authoredActionButtonLua.includes('labtorio_atom = "action-button"'));
+assert.ok(authoredActionButtonLua.includes('labtorio_action = "close-window"'));
+assert.ok(authoredActionButtonLua.includes('labtorio_icon = "close"'));
+assert.ok(authoredActionButtonLua.includes('labtorio_active = true'));
+assert.ok(authoredActionButtonLua.includes("gui_action_button_1.enabled = false"));
 assert.equal(model.root.luaVariableName, "main_window");
 assert.equal(titlebar.luaVariableName, "window_header");
 assert.equal(titleLabel.luaVariableName, "window_heading");
@@ -968,6 +1232,31 @@ assert.ok(
   )
 );
 
+const actionButtonAtom = factorioAtomRegistry.find((atom) => atom.id === "action-button");
+assert.equal(actionButtonAtom.primitive, "button");
+assert.equal(actionButtonAtom.style, "frame_action_button");
+assert.ok(
+  actionButtonAtom.fields.some(
+    (field) =>
+      field.name === "style" &&
+      field.state === "implemented" &&
+      field.note.includes("generated style catalog")
+  )
+);
+assert.ok(
+  actionButtonAtom.fields.some(
+    (field) =>
+      field.name === "Lua export" &&
+      field.state === "implemented" &&
+      field.note.includes("labtorio_*")
+  )
+);
+assert.ok(
+  actionButtonAtom.tracking.implemented.some((entry) =>
+    entry.includes("builder palette")
+  )
+);
+
 const modelSchemaDoc = readFileSync(
   new URL("../docs/model-schema.md", import.meta.url),
   "utf8"
@@ -975,6 +1264,9 @@ const modelSchemaDoc = readFileSync(
 assert.ok(
   modelSchemaDoc.includes("Filler maps to the official Factorio `empty-widget` primitive")
 );
+assert.ok(modelSchemaDoc.includes("Action Button maps to the official Factorio `button` primitive"));
+assert.ok(modelSchemaDoc.includes("Action Button specs:"));
+assert.ok(modelSchemaDoc.includes("labtorio_action"));
 assert.ok(modelSchemaDoc.includes("role: header-filler"));
 assert.ok(modelSchemaDoc.includes("generic stretch"));
 assert.ok(modelSchemaDoc.includes("pusher/spacer"));
@@ -986,6 +1278,8 @@ assert.ok(styleSourcesDoc.includes("RedMew has separate helper paths"));
 assert.ok(styleSourcesDoc.includes("`draggable_space` is a generic spacer"));
 assert.ok(styleSourcesDoc.includes("github.com/wube/factorio-data"));
 assert.ok(styleSourcesDoc.includes("`subheader_caption_label`"));
+assert.ok(styleSourcesDoc.includes("`frame_action_button`"));
+assert.ok(styleSourcesDoc.includes("`close_button`"));
 assert.ok(styleSourcesDoc.includes("Remaining Label evidence needed"));
 assert.ok(styleSourcesDoc.includes("`Ctrl+F6` rows for plain `label`"));
 assert.ok(styleSourcesDoc.includes("`labtorio-gui-runtime-dump.v0`"));

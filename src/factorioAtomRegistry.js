@@ -2,6 +2,7 @@ import {
   atomCapture,
   atomCompletion,
   atomDefinition,
+  atomBuilderStatuses,
   atomField,
   atomFieldStates,
   atomProgressCheck,
@@ -10,6 +11,7 @@ import {
 } from "./factorioAtomModel.js";
 
 export {
+  atomBuilderStatuses,
   atomCompletion,
   atomFieldStates,
   atomProgressCheckStates,
@@ -47,6 +49,11 @@ export const factorioAtomRegistry = Object.freeze([
     summary: "Top-level GUI shell with titlebar, drag handle, and body flow.",
     className: "agui::Window",
     derivedFrom: "frame",
+    builder: {
+      status: "hidden",
+      palette: false,
+      reason: "Window is created by the New Window command, not dragged as a component tile."
+    },
     fields: [
       field("className", "captured", "Top-level GUI roots can report generic or GUI-specific classes.", {
         type: className,
@@ -582,6 +589,11 @@ export const factorioAtomRegistry = Object.freeze([
     summary: "Horizontal flow component; style variants include frame headers and inset-frame content rows.",
     className: "agui::HorizontalFlow",
     derivedFrom: "horizontal_flow",
+    builder: {
+      status: "implemented",
+      palette: true,
+      reason: "Horizontal Flow is an authored container atom exposed in the builder palette."
+    },
     fields: [
       field("className", "captured", "`agui::HorizontalFlow`.", {
         type: className,
@@ -913,6 +925,11 @@ export const factorioAtomRegistry = Object.freeze([
     summary: "Visible Factorio frame container used as the Window body split child.",
     className: "agui::Frame",
     derivedFrom: "frame",
+    builder: {
+      status: "implemented",
+      palette: true,
+      reason: "Frame is an authored container atom exposed in the builder palette."
+    },
     progress: {
       evidence: 58,
       model: 65,
@@ -1013,6 +1030,11 @@ export const factorioAtomRegistry = Object.freeze([
     summary: "Text label component; implemented as the generated Window title and as an authored builder leaf atom.",
     className: "agui::Label",
     derivedFrom: "frame_title",
+    builder: {
+      status: "implemented",
+      palette: true,
+      reason: "Label is an authored leaf atom exposed in the builder palette."
+    },
     fields: [
       field("className", "captured", "`agui::Label` from the Blueprint Library title capture.", {
         type: className,
@@ -1195,6 +1217,11 @@ export const factorioAtomRegistry = Object.freeze([
     summary: "Generic empty-widget spacer/filler component; implemented as both the generated Window header filler and an authored builder spacer.",
     className: "agui::Filler",
     derivedFrom: "empty_widget",
+    builder: {
+      status: "implemented",
+      palette: true,
+      reason: "Filler is an authored leaf atom exposed in the builder palette."
+    },
     fields: [
       field("className", "captured", "`agui::Filler`.", {
         type: className,
@@ -1473,13 +1500,18 @@ export const factorioAtomRegistry = Object.freeze([
     name: "Action Button",
     primitive: "button",
     style: "frame_action_button",
-    availability: "Blueprint Library capture / Inspector controls",
-    summary: "Small square action button component; current captures cover frame header styles and inspector controls.",
+    availability: "Official / Blueprint Library capture / builder palette",
+    summary: "Small square action button component with source-backed header styles, builder insertion, renderer state, and stable Lua action tags.",
+    builder: {
+      status: "implemented",
+      palette: true,
+      reason: "Action Button is an authored leaf atom exposed in the builder palette."
+    },
     progress: {
-      evidence: 76,
-      model: 22,
-      renderer: 46,
-      luaExport: 0,
+      evidence: 82,
+      model: 68,
+      renderer: 70,
+      luaExport: 52,
       behavior: 18
     },
     fields: [
@@ -1488,7 +1520,7 @@ export const factorioAtomRegistry = Object.freeze([
         example: "SearchBar / BrowseArrow / CloseButton",
         source: "blueprint-library-frame-actions"
       }),
-      field("style", "captured", "SearchBar and BrowseArrow use `frame_action_button`; CloseButton uses `close_button` derived from it.", {
+      field("style", "implemented", "SearchBar and BrowseArrow use `frame_action_button`; CloseButton uses `close_button` derived from it. Both styles are now validated through the generated style catalog.", {
         type: styleName,
         example: "frame_action_button",
         source: "blueprint-library-frame-actions"
@@ -1523,13 +1555,16 @@ export const factorioAtomRegistry = Object.freeze([
         example: "redefined",
         source: "blueprint-library-frame-actions"
       }),
-      field("enabled", "captured", "Disabled BrowseArrow shows `enabled: false` while keeping the same style stack.", {
+      field("enabled", "implemented", "Disabled BrowseArrow shows `enabled: false`; authored Action Button specs preserve and export disabled state.", {
         type: boolean,
         example: false,
         source: "blueprint-library-browse-arrow-disabled"
       }),
-      field("icons", "hardcoded", "The web inspector uses Lucide icons as stand-ins; actual Factorio sprites are not vendored."),
-      field("Lua export", "planned", "Header actions are captured but not yet part of the exported editor model.")
+      field("icons", "hardcoded", "The web renderer uses Lucide icons as stand-ins; actual Factorio sprites are not vendored."),
+      field("Lua export", "implemented", "Authored Action Buttons export as `button` elements with empty captions, selected style, stable `labtorio_*` tags, and optional disabled assignment.", {
+        type: string,
+        example: "tags = { labtorio_atom = \"action-button\", labtorio_action = \"search\" }"
+      })
     ],
     captures: [
       atomCapture({
@@ -1617,14 +1652,17 @@ export const factorioAtomRegistry = Object.freeze([
     ],
     tracking: {
       implemented: [
-        "Inspector navigation uses a CSS approximation of the square frame action button shape."
+        "Inspector navigation uses a CSS approximation of the square frame action button shape.",
+        "Action Button is exposed in the builder palette as a leaf atom.",
+        "Action Button model fields include style variant, icon, action, enabled, and active.",
+        "Lua export writes stable action tags for authored Action Buttons."
       ],
       hardcoded: [
         "Lucide icons stand in for Factorio sprites.",
         "Browser button bevel is CSS-only and not yet generated from a graphical_set model."
       ],
       missing: [
-        "No exported model for header action buttons.",
+        "No generated Factorio sprite-button picture mapping.",
         "No graphical_set data structure for normal/hovered/clicked/disabled sprites."
       ]
     }
@@ -1636,6 +1674,11 @@ export const factorioAtomRegistry = Object.freeze([
     style: "fx-button",
     availability: "Style atlas",
     summary: "Large Factorio-like button sample with default/pressed/disabled/color variants.",
+    builder: {
+      status: "planned",
+      palette: false,
+      reason: "Generic Button is distinct from Action Button and waits for model, renderer, behavior, and export contracts."
+    },
     progress: {
       evidence: 15,
       model: 0,

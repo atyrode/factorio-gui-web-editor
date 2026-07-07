@@ -12,19 +12,42 @@ export const DEFAULT_LABEL_CAPTION = "Label";
 export const FILLER_ATOM_ID = "filler";
 export const GENERIC_FILLER_STYLE_VARIANT = "draggable-space";
 export const FILLER_ID_PREFIX = "gui_filler_";
+export const ACTION_BUTTON_ATOM_ID = "action-button";
+export const FRAME_ACTION_BUTTON_STYLE_VARIANT = "frame-action-button";
+export const CLOSE_ACTION_BUTTON_STYLE_VARIANT = "close-button";
+export const ACTION_BUTTON_ID_PREFIX = "gui_action_button_";
+export const DEFAULT_ACTION_BUTTON_ICON = "search";
+export const DEFAULT_ACTION_BUTTON_ACTION = "search";
+export const ACTION_BUTTON_ICONS = Object.freeze([
+  "search",
+  "back",
+  "forward",
+  "close"
+]);
 export const LAYOUT_NODE_SIZE_LIMITS = Object.freeze({
   minimalWidth: Object.freeze({ min: 48, max: 800 }),
   minimalHeight: Object.freeze({ min: 48, max: 600 })
 });
 
-function createLayoutSpecFromMetadata(metadata, nodeNumber) {
+function createLayoutSpecFromMetadata(metadata, nodeNumber, options = {}) {
   const safeNumber = normalizeNextNumber(nodeNumber);
 
   return {
     id: `${metadata.idPrefix}${safeNumber}`,
     atom: metadata.atom,
-    styleVariant: metadata.defaultStyleVariant,
+    styleVariant: normalizeLayoutNodeStyleVariant(
+      metadata.atom,
+      options.styleVariant ?? metadata.defaultStyleVariant
+    ),
     ...(metadata.defaultCaption != null ? { caption: metadata.defaultCaption } : {}),
+    ...layoutNodeSpecificFields(metadata.atom, {
+      styleVariant: options.styleVariant,
+      caption: options.caption,
+      icon: options.icon,
+      action: options.action,
+      enabled: options.enabled,
+      active: options.active
+    }),
     children: []
   };
 }
@@ -32,7 +55,7 @@ function createLayoutSpecFromMetadata(metadata, nodeNumber) {
 function defineBuilderAtomMetadata(config) {
   return Object.freeze({
     ...config,
-    createSpec: (nodeNumber) => createLayoutSpecFromMetadata(config, nodeNumber)
+    createSpec: (nodeNumber, options) => createLayoutSpecFromMetadata(config, nodeNumber, options)
   });
 }
 
@@ -43,13 +66,15 @@ export const BUILDER_ATOM_METADATA = Object.freeze({
     defaultStyleVariant: INSIDE_DEEP_FRAME_STYLE_VARIANT,
     paletteLabel: "Frame",
     paletteCode: "frame",
+    paletteAnchor: "frame_palette_item",
     canHaveChildren: true,
     defaultChildAtom: FRAME_ATOM_ID,
     allowedChildren: Object.freeze([
       FRAME_ATOM_ID,
       HORIZONTAL_FLOW_ATOM_ID,
       LABEL_ATOM_ID,
-      FILLER_ATOM_ID
+      FILLER_ATOM_ID,
+      ACTION_BUTTON_ATOM_ID
     ])
   }),
   [HORIZONTAL_FLOW_ATOM_ID]: defineBuilderAtomMetadata({
@@ -58,13 +83,15 @@ export const BUILDER_ATOM_METADATA = Object.freeze({
     defaultStyleVariant: GENERIC_HORIZONTAL_FLOW_STYLE_VARIANT,
     paletteLabel: "Horizontal Flow",
     paletteCode: "flow.horizontal",
+    paletteAnchor: "horizontal_flow_palette_item",
     canHaveChildren: true,
     defaultChildAtom: FRAME_ATOM_ID,
     allowedChildren: Object.freeze([
       FRAME_ATOM_ID,
       HORIZONTAL_FLOW_ATOM_ID,
       LABEL_ATOM_ID,
-      FILLER_ATOM_ID
+      FILLER_ATOM_ID,
+      ACTION_BUTTON_ATOM_ID
     ])
   }),
   [LABEL_ATOM_ID]: defineBuilderAtomMetadata({
@@ -74,6 +101,7 @@ export const BUILDER_ATOM_METADATA = Object.freeze({
     defaultCaption: DEFAULT_LABEL_CAPTION,
     paletteLabel: "Label",
     paletteCode: "label",
+    paletteAnchor: "label_palette_item",
     canHaveChildren: false,
     defaultChildAtom: null,
     allowedChildren: Object.freeze([])
@@ -84,6 +112,22 @@ export const BUILDER_ATOM_METADATA = Object.freeze({
     defaultStyleVariant: GENERIC_FILLER_STYLE_VARIANT,
     paletteLabel: "Filler",
     paletteCode: "empty-widget",
+    paletteAnchor: "filler_palette_item",
+    canHaveChildren: false,
+    defaultChildAtom: null,
+    allowedChildren: Object.freeze([])
+  }),
+  [ACTION_BUTTON_ATOM_ID]: defineBuilderAtomMetadata({
+    atom: ACTION_BUTTON_ATOM_ID,
+    idPrefix: ACTION_BUTTON_ID_PREFIX,
+    defaultStyleVariant: FRAME_ACTION_BUTTON_STYLE_VARIANT,
+    defaultIcon: DEFAULT_ACTION_BUTTON_ICON,
+    defaultAction: DEFAULT_ACTION_BUTTON_ACTION,
+    defaultEnabled: true,
+    defaultActive: false,
+    paletteLabel: "Action Button",
+    paletteCode: "button.action",
+    paletteAnchor: "action_button_palette_item",
     canHaveChildren: false,
     defaultChildAtom: null,
     allowedChildren: Object.freeze([])
@@ -93,7 +137,8 @@ export const BUILDER_PALETTE_ATOMS = Object.freeze([
   FRAME_ATOM_ID,
   HORIZONTAL_FLOW_ATOM_ID,
   LABEL_ATOM_ID,
-  FILLER_ATOM_ID
+  FILLER_ATOM_ID,
+  ACTION_BUTTON_ATOM_ID
 ]);
 
 function isObject(value) {
@@ -137,6 +182,67 @@ function normalizeLayoutNodeCaption(value, fallback = null) {
   return trimmedValue || fallback;
 }
 
+function normalizeActionButtonStyleVariant(value) {
+  return value === CLOSE_ACTION_BUTTON_STYLE_VARIANT
+    ? CLOSE_ACTION_BUTTON_STYLE_VARIANT
+    : FRAME_ACTION_BUTTON_STYLE_VARIANT;
+}
+
+function normalizeActionButtonIcon(value, styleVariant = FRAME_ACTION_BUTTON_STYLE_VARIANT) {
+  if (ACTION_BUTTON_ICONS.includes(value)) {
+    return value;
+  }
+
+  return styleVariant === CLOSE_ACTION_BUTTON_STYLE_VARIANT
+    ? "close"
+    : DEFAULT_ACTION_BUTTON_ICON;
+}
+
+function normalizeActionButtonAction(value, icon = DEFAULT_ACTION_BUTTON_ICON) {
+  const rawValue = String(value ?? icon ?? DEFAULT_ACTION_BUTTON_ACTION)
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+
+  return rawValue || DEFAULT_ACTION_BUTTON_ACTION;
+}
+
+function normalizeBoolean(value, fallback) {
+  return typeof value === "boolean" ? value : fallback;
+}
+
+function normalizeLayoutNodeStyleVariant(atom, value) {
+  if (atom === ACTION_BUTTON_ATOM_ID) {
+    return normalizeActionButtonStyleVariant(value);
+  }
+
+  return canonicalStyleVariant(atom);
+}
+
+function layoutNodeSpecificFields(atom, node = {}) {
+  if (atom === LABEL_ATOM_ID) {
+    const caption = normalizeLayoutNodeCaption(
+      node.caption,
+      builderAtomMetadata(atom)?.defaultCaption
+    );
+    return caption != null ? { caption } : {};
+  }
+
+  if (atom === ACTION_BUTTON_ATOM_ID) {
+    const styleVariant = normalizeActionButtonStyleVariant(node.styleVariant);
+    const icon = normalizeActionButtonIcon(node.icon, styleVariant);
+    return {
+      icon,
+      action: normalizeActionButtonAction(node.action, icon),
+      enabled: normalizeBoolean(node.enabled, true),
+      active: normalizeBoolean(node.active, false)
+    };
+  }
+
+  return {};
+}
+
 export function builderAtomMetadata(atom) {
   return BUILDER_ATOM_METADATA[atom] ?? null;
 }
@@ -147,6 +253,10 @@ export function builderAtomLabel(atom) {
 
 export function builderAtomCode(atom) {
   return builderAtomMetadata(atom)?.paletteCode ?? "layout";
+}
+
+export function builderAtomPaletteAnchor(atom) {
+  return builderAtomMetadata(atom)?.paletteAnchor ?? null;
 }
 
 export function isKnownLayoutAtom(atom) {
@@ -184,15 +294,12 @@ function canParentAtomAcceptChildAtom(parentAtom, childAtom) {
 
 function cloneNode(node) {
   const size = normalizeLayoutNodeSize(node.size);
-  const caption = normalizeLayoutNodeCaption(
-    node.caption,
-    builderAtomMetadata(node.atom)?.defaultCaption
-  );
+  const specificFields = layoutNodeSpecificFields(node.atom, node);
   return {
     id: node.id,
     atom: node.atom,
-    styleVariant: canonicalStyleVariant(node.atom),
-    ...(caption != null ? { caption } : {}),
+    styleVariant: normalizeLayoutNodeStyleVariant(node.atom, node.styleVariant),
+    ...specificFields,
     ...(size ? { size } : {}),
     children: canLayoutAtomHaveChildren(node.atom)
       ? (node.children ?? []).map(cloneNode)
@@ -209,8 +316,8 @@ function clampInsertionIndex(index, length) {
   return Math.min(Math.max(0, Math.round(numberValue)), length);
 }
 
-export function createLayoutSpec(atom, nodeNumber) {
-  return builderAtomMetadata(atom)?.createSpec(nodeNumber) ?? null;
+export function createLayoutSpec(atom, nodeNumber, options = {}) {
+  return builderAtomMetadata(atom)?.createSpec(nodeNumber, options) ?? null;
 }
 
 export function createFrameSpec(nodeNumber) {
@@ -227,6 +334,10 @@ export function createFillerSpec(nodeNumber) {
 
 export function createLabelSpec(nodeNumber) {
   return createLayoutSpec(LABEL_ATOM_ID, nodeNumber);
+}
+
+export function createActionButtonSpec(nodeNumber, options = {}) {
+  return createLayoutSpec(ACTION_BUTTON_ATOM_ID, nodeNumber, options);
 }
 
 export function normalizeLayoutNodeSize(value = null) {
@@ -294,16 +405,13 @@ export function normalizeLayoutState(value = {}) {
       : [];
 
     const size = normalizeLayoutNodeSize(node.size);
-    const caption = normalizeLayoutNodeCaption(
-      node.caption,
-      builderAtomMetadata(atom)?.defaultCaption
-    );
+    const specificFields = layoutNodeSpecificFields(atom, node);
 
     return {
       id,
       atom,
-      styleVariant: canonicalStyleVariant(atom),
-      ...(caption != null ? { caption } : {}),
+      styleVariant: normalizeLayoutNodeStyleVariant(atom, node.styleVariant),
+      ...specificFields,
       ...(size ? { size } : {}),
       children
     };
@@ -611,10 +719,7 @@ export function duplicateLayoutSubtree(
 
     const id = allocateId(atom);
     const size = normalizeLayoutNodeSize(node.size);
-    const caption = normalizeLayoutNodeCaption(
-      node.caption,
-      builderAtomMetadata(atom)?.defaultCaption
-    );
+    const specificFields = layoutNodeSpecificFields(atom, node);
     const children = canLayoutAtomHaveChildren(atom) && Array.isArray(node.children)
       ? node.children
           .map((child) => duplicateNode(child, atom))
@@ -624,8 +729,8 @@ export function duplicateLayoutSubtree(
     return {
       id,
       atom,
-      styleVariant: canonicalStyleVariant(atom),
-      ...(caption != null ? { caption } : {}),
+      styleVariant: normalizeLayoutNodeStyleVariant(atom, node.styleVariant),
+      ...specificFields,
       ...(size ? { size } : {}),
       children
     };

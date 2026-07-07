@@ -1,6 +1,6 @@
 {
   "schema": "factorio-style-catalog.v0",
-  "generatedAt": "2026-07-01T17:06:57.958Z",
+  "generatedAt": "2026-07-06T21:22:54.565Z",
   "source": {
     "kind": "factorio-dump-data",
     "factorioVersion": "2.0.76",
@@ -17,7 +17,7 @@
       "space-age"
     ]
   },
-  "selectedStyleCount": 16,
+  "selectedStyleCount": 20,
   "totalStyleCount": 587,
   "styles": {
     "label": {
@@ -137,6 +137,104 @@
       "resolvedFields": {
         "hoveredFontColor": "{1, 0.74, 0.4}",
         "clickedFontColor": "{0.98, 0.66, 0.22}"
+      }
+    },
+    "button": {
+      "name": "button",
+      "declared": {
+        "type": "button_style",
+        "fields": {
+          "font": "default-semibold",
+          "horizontalAlign": "center",
+          "verticalAlign": "center",
+          "ignoredBySearch": true,
+          "topPadding": 0,
+          "bottomPadding": 0,
+          "leftPadding": 8,
+          "rightPadding": 8,
+          "minimalWidth": 108,
+          "minimalHeight": 28,
+          "disabledFontColor": "{0.701961, 0.701961, 0.701961}"
+        }
+      },
+      "resolvedFields": {
+        "font": "default-semibold",
+        "horizontalAlign": "center",
+        "verticalAlign": "center",
+        "ignoredBySearch": true,
+        "topPadding": 0,
+        "bottomPadding": 0,
+        "leftPadding": 8,
+        "rightPadding": 8,
+        "minimalWidth": 108,
+        "minimalHeight": 28,
+        "disabledFontColor": "{0.701961, 0.701961, 0.701961}"
+      }
+    },
+    "frame_button": {
+      "name": "frame_button",
+      "declared": {
+        "type": "button_style",
+        "parent": "button",
+        "fields": {
+          "padding": 0
+        }
+      },
+      "resolvedFields": {
+        "font": "default-semibold",
+        "horizontalAlign": "center",
+        "verticalAlign": "center",
+        "ignoredBySearch": true,
+        "topPadding": 0,
+        "bottomPadding": 0,
+        "leftPadding": 8,
+        "rightPadding": 8,
+        "minimalWidth": 108,
+        "minimalHeight": 28,
+        "disabledFontColor": "{0.701961, 0.701961, 0.701961}",
+        "padding": 0
+      }
+    },
+    "frame_action_button": {
+      "name": "frame_action_button",
+      "declared": {
+        "type": "button_style",
+        "parent": "frame_button"
+      },
+      "resolvedFields": {
+        "font": "default-semibold",
+        "horizontalAlign": "center",
+        "verticalAlign": "center",
+        "ignoredBySearch": true,
+        "topPadding": 0,
+        "bottomPadding": 0,
+        "leftPadding": 8,
+        "rightPadding": 8,
+        "minimalWidth": 108,
+        "minimalHeight": 28,
+        "disabledFontColor": "{0.701961, 0.701961, 0.701961}",
+        "padding": 0
+      }
+    },
+    "close_button": {
+      "name": "close_button",
+      "declared": {
+        "type": "button_style",
+        "parent": "frame_action_button"
+      },
+      "resolvedFields": {
+        "font": "default-semibold",
+        "horizontalAlign": "center",
+        "verticalAlign": "center",
+        "ignoredBySearch": true,
+        "topPadding": 0,
+        "bottomPadding": 0,
+        "leftPadding": 8,
+        "rightPadding": 8,
+        "minimalWidth": 108,
+        "minimalHeight": 28,
+        "disabledFontColor": "{0.701961, 0.701961, 0.701961}",
+        "padding": 0
       }
     },
     "empty_widget": {

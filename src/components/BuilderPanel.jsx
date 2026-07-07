@@ -19,9 +19,9 @@ import {
   BUILDER_PALETTE_ATOMS,
   builderAtomCode,
   builderAtomLabel,
+  builderAtomPaletteAnchor,
   canLayoutAtomHaveChildren,
   canDropLayoutNode,
-  FILLER_ATOM_ID,
   HORIZONTAL_FLOW_ATOM_ID,
   LABEL_ATOM_ID
 } from "../factorioLayoutTree.js";
@@ -524,11 +524,7 @@ function BuilderPaletteItem({
   onPaletteDragStart,
   paletteDraggingAtom
 }) {
-  const anchor = {
-    [FILLER_ATOM_ID]: "filler_palette_item",
-    [HORIZONTAL_FLOW_ATOM_ID]: "horizontal_flow_palette_item",
-    [LABEL_ATOM_ID]: "label_palette_item"
-  }[atom] ?? "frame_palette_item";
+  const anchor = builderAtomPaletteAnchor(atom);
 
   function handlePaletteDragStart(event) {
     if (!currentWindow) {

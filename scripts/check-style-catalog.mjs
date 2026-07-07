@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  actionButtonStyleVariants,
   createWindowModel,
   frameStyleVariants,
   horizontalFlowStyleVariants,
@@ -23,6 +24,10 @@ const REQUIRED_STYLES = Object.freeze([
   "heading_2_label",
   "subheader_caption_label",
   "clickable_label",
+  "button",
+  "frame_button",
+  "frame_action_button",
+  "close_button",
   "empty_widget",
   "draggable_space",
   "draggable_space_header",
@@ -223,6 +228,46 @@ assertLabelVariantMatchesCatalog(labelStyleVariants.clickable, {
     clickedFontColor: "{0.98, 0.66, 0.22}"
   }
 });
+
+assertStyleType("button", "button_style");
+assertStyleType("frame_button", "button_style");
+assertStyleType("frame_action_button", "button_style");
+assertStyleType("close_button", "button_style");
+assertStyleParent("button", null);
+assertStyleParent("frame_button", "button");
+assertStyleParent("frame_action_button", "frame_button");
+assertStyleParent("close_button", "frame_action_button");
+assertResolvedFields("button", {
+  font: "default-semibold",
+  horizontalAlign: "center",
+  verticalAlign: "center",
+  ignoredBySearch: true,
+  topPadding: 0,
+  bottomPadding: 0,
+  leftPadding: 8,
+  rightPadding: 8,
+  minimalWidth: 108,
+  minimalHeight: 28,
+  disabledFontColor: "{0.701961, 0.701961, 0.701961}"
+});
+assertResolvedFields("frame_button", { padding: 0 });
+assertVariantCatalogEvidence(actionButtonStyleVariants.frameAction, "button_style", {
+  padding: 0,
+  horizontalAlign: "center",
+  verticalAlign: "center",
+  ignoredBySearch: true
+});
+assertVariantCatalogEvidence(actionButtonStyleVariants.close, "button_style", {
+  padding: 0,
+  horizontalAlign: "center",
+  verticalAlign: "center",
+  ignoredBySearch: true
+});
+assert.equal(actionButtonStyleVariants.frameAction.parent, "frame_button");
+assert.equal(actionButtonStyleVariants.close.parent, "frame_action_button");
+assert.equal(actionButtonStyleVariants.frameAction.width, 36);
+assert.equal(actionButtonStyleVariants.frameAction.contentSize.width, 24);
+assert.equal(actionButtonStyleVariants.close.defaultIcon, "close");
 
 assertStyleType("empty_widget", "empty_widget_style");
 assertStyleType("draggable_space", "empty_widget_style");

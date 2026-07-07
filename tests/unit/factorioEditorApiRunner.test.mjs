@@ -132,7 +132,8 @@ test("editor API runner describes the supported API without command input", asyn
     "frame",
     "horizontal-flow",
     "label",
-    "filler"
+    "filler",
+    "action-button"
   ]);
   assert.equal(description.runner.outputFlags.lua.flag, "--out-lua");
 });
@@ -157,13 +158,36 @@ test("editor API runner executes the checked-in create example", async () => {
 
   assert.equal(result.ok, true);
   assert.equal(result.summary.window.title, "Scriptable API Example");
-  assert.equal(result.summary.nodeCount, 4);
+  assert.equal(result.summary.nodeCount, 5);
   assert.equal(
     result.summary.nodes.find((node) => node.id === "gui_filler_4").parentId,
     "gui_horizontal_flow_2"
   );
+  assert.equal(
+    result.summary.nodes.find((node) => node.id === "gui_action_button_5").parentId,
+    "gui_horizontal_flow_2"
+  );
+  assert.deepEqual(
+    {
+      atom: result.summary.nodes.find((node) => node.id === "gui_action_button_5").atom,
+      styleVariant: result.summary.nodes.find((node) => node.id === "gui_action_button_5").styleVariant,
+      icon: result.summary.nodes.find((node) => node.id === "gui_action_button_5").icon,
+      action: result.summary.nodes.find((node) => node.id === "gui_action_button_5").action,
+      enabled: result.summary.nodes.find((node) => node.id === "gui_action_button_5").enabled,
+      active: result.summary.nodes.find((node) => node.id === "gui_action_button_5").active
+    },
+    {
+      atom: "action-button",
+      styleVariant: "close-button",
+      icon: "close",
+      action: "close-window",
+      enabled: true,
+      active: false
+    }
+  );
   assert.equal(designFile.design.currentWindow.luaVariableNames.gui_label_3, "dispatch_label");
   assert.match(lua, /caption = "Dispatch"/);
+  assert.match(lua, /labtorio_action = "close-window"/);
 });
 
 test("editor API runner revises the checked-in design example", async () => {

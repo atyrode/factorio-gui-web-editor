@@ -242,8 +242,8 @@
     1px 1px 0 #090909;
 }
 
-.fx-action-button:hover:not(:disabled),
-.fx-action-button:focus-visible:not(:disabled) {
+.fx-action-button:hover:not(:disabled):not(.is-disabled),
+.fx-action-button:focus-visible:not(:disabled):not(.is-disabled) {
   --fx-action-icon: #ffffff;
   outline: 0;
   background: #3b393a;
@@ -256,7 +256,7 @@
     1px 1px 0 #090909;
 }
 
-.fx-action-button:active:not(:disabled) {
+.fx-action-button:active:not(:disabled):not(.is-disabled) {
   background: #302f30;
   box-shadow:
     inset 0 1px 0 #111111,
@@ -266,7 +266,7 @@
     0 0 0 1px #070707;
 }
 
-.fx-action-button.is-active:not(:disabled) {
+.fx-action-button.is-active:not(:disabled):not(.is-disabled) {
   --fx-action-icon: var(--fx-gold);
   background: #343233;
   box-shadow:
@@ -278,8 +278,8 @@
     inset 0 0 0 1px rgba(227, 152, 39, 0.22);
 }
 
-.fx-action-button.is-active:hover:not(:disabled),
-.fx-action-button.is-active:focus-visible:not(:disabled) {
+.fx-action-button.is-active:hover:not(:disabled):not(.is-disabled),
+.fx-action-button.is-active:focus-visible:not(:disabled):not(.is-disabled) {
   --fx-action-icon: #ffeccd;
   background: #3b393a;
   box-shadow:
@@ -291,7 +291,8 @@
     inset 0 0 0 1px rgba(227, 152, 39, 0.34);
 }
 
-.fx-action-button:disabled {
+.fx-action-button:disabled,
+.fx-action-button.is-disabled {
   --fx-action-icon: #5d5d5d;
   background: #302f30;
   box-shadow:
@@ -314,6 +315,17 @@
   stroke-linecap: round;
   stroke-linejoin: round;
   filter: drop-shadow(1px 1px 0 rgba(0, 0, 0, 0.65));
+}
+
+.fx-gui-action-button {
+  width: var(--fx-gui-action-button-width, 36px);
+  height: var(--fx-gui-action-button-height, 36px);
+  flex: 0 0 var(--fx-gui-action-button-width, 36px);
+}
+
+.fx-gui-action-button > svg {
+  width: var(--fx-gui-action-button-content-width, 24px);
+  height: var(--fx-gui-action-button-content-height, 24px);
 }
 
 .fx-action-button--back > svg,
@@ -1156,7 +1168,8 @@
 .fx-gui-window.is-inspecting .fx-gui-frame.is-move-draggable,
 .fx-gui-window.is-inspecting .fx-gui-horizontal-flow.is-move-draggable,
 .fx-gui-window.is-inspecting .fx-gui-label.is-move-draggable,
-.fx-gui-window.is-inspecting .fx-gui-filler.is-move-draggable {
+.fx-gui-window.is-inspecting .fx-gui-filler.is-move-draggable,
+.fx-gui-window.is-inspecting .fx-gui-action-button.is-move-draggable {
   cursor: grab;
 }
 
@@ -1193,7 +1206,8 @@
 .fx-gui-frame.is-builder-drag-source,
 .fx-gui-horizontal-flow.is-builder-drag-source,
 .fx-gui-label.is-builder-drag-source,
-.fx-gui-filler.is-builder-drag-source {
+.fx-gui-filler.is-builder-drag-source,
+.fx-gui-action-button.is-builder-drag-source {
   opacity: 0.45;
 }
 

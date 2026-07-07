@@ -8,10 +8,15 @@ import {
 } from "../../src/factorioEditorApiDescription.js";
 import { FACTORIO_EDITOR_API_COMMANDS } from "../../src/factorioEditorApi.js";
 import {
+  ACTION_BUTTON_ATOM_ID,
+  ACTION_BUTTON_ICONS,
   BODY_LAYOUT_ROOT_ID,
   BUILDER_PALETTE_ATOMS,
+  CLOSE_ACTION_BUTTON_STYLE_VARIANT,
+  FRAME_ACTION_BUTTON_STYLE_VARIANT,
   FRAME_ATOM_ID,
-  HORIZONTAL_FLOW_ATOM_ID
+  HORIZONTAL_FLOW_ATOM_ID,
+  builderAtomMetadata
 } from "../../src/factorioLayoutTree.js";
 
 test("describeFactorioEditorApi returns command, runner, and layout constraints", () => {
@@ -29,8 +34,20 @@ test("describeFactorioEditorApi returns command, runner, and layout constraints"
     description.layout.parents[FRAME_ATOM_ID].allowedChildren,
     BUILDER_PALETTE_ATOMS
   );
+  for (const atom of BUILDER_PALETTE_ATOMS) {
+    assert.equal(
+      description.layout.atoms[atom].paletteAnchor,
+      builderAtomMetadata(atom).paletteAnchor
+    );
+  }
   assert.equal(description.layout.atoms[FRAME_ATOM_ID].resizable, true);
   assert.equal(description.layout.atoms[HORIZONTAL_FLOW_ATOM_ID].canHaveChildren, true);
+  assert.equal(description.layout.atoms[ACTION_BUTTON_ATOM_ID].canHaveChildren, false);
+  assert.deepEqual(description.layout.atoms[ACTION_BUTTON_ATOM_ID].action.icons, ACTION_BUTTON_ICONS);
+  assert.deepEqual(description.layout.atoms[ACTION_BUTTON_ATOM_ID].action.styleVariants, [
+    FRAME_ACTION_BUTTON_STYLE_VARIANT,
+    CLOSE_ACTION_BUTTON_STYLE_VARIANT
+  ]);
 
   assert.deepEqual(
     new Set(Object.keys(description.commands)),
@@ -43,6 +60,18 @@ test("describeFactorioEditorApi returns command, runner, and layout constraints"
       .fields.find((field) => field.name === "atom")
       .values,
     BUILDER_PALETTE_ATOMS
+  );
+  assert.deepEqual(
+    description.commands[FACTORIO_EDITOR_API_COMMANDS.INSERT_ATOM]
+      .fields.find((field) => field.name === "icon")
+      .values,
+    ACTION_BUTTON_ICONS
+  );
+  assert.deepEqual(
+    description.commands[FACTORIO_EDITOR_API_COMMANDS.INSERT_ATOM]
+      .fields.find((field) => field.name === "styleVariant")
+      .values,
+    [FRAME_ACTION_BUTTON_STYLE_VARIANT, CLOSE_ACTION_BUTTON_STYLE_VARIANT]
   );
   assert.deepEqual(new Set(Object.keys(description.runner.outputFlags)), new Set([
     "design",

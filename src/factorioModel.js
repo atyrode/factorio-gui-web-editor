@@ -1,5 +1,10 @@
 import {
+  ACTION_BUTTON_ATOM_ID,
+  CLOSE_ACTION_BUTTON_STYLE_VARIANT,
+  DEFAULT_ACTION_BUTTON_ACTION,
+  DEFAULT_ACTION_BUTTON_ICON,
   FILLER_ATOM_ID,
+  FRAME_ACTION_BUTTON_STYLE_VARIANT,
   FRAME_ATOM_ID,
   GENERIC_FILLER_STYLE_VARIANT,
   INSIDE_DEEP_FRAME_STYLE_VARIANT,
@@ -107,7 +112,8 @@ function freezeStyleVariant(variant) {
     prototypeFields: variant.prototypeFields
       ? Object.freeze({ ...variant.prototypeFields })
       : undefined,
-    capturedSize: freezeOptionalSize(variant.capturedSize)
+    capturedSize: freezeOptionalSize(variant.capturedSize),
+    contentSize: freezeOptionalSize(variant.contentSize)
   });
 }
 
@@ -250,6 +256,61 @@ export const labelStyleVariants = Object.freeze({
   })
 });
 
+export const actionButtonStyleVariants = Object.freeze({
+  frameAction: freezeStyleVariant({
+    id: FRAME_ACTION_BUTTON_STYLE_VARIANT,
+    role: "header-action",
+    className: "agui::ActionButton",
+    style: "frame_action_button",
+    ...catalogStyleEvidence("frame_action_button"),
+    styleDescription: "Frame action button_style from generated Factorio style catalog",
+    derivedFrom: "frame_button",
+    capturedSize: { width: 36, height: 36 },
+    contentSize: { width: 24, height: 24 },
+    width: 36,
+    height: 36,
+    naturalWidth: 36,
+    naturalHeight: 36,
+    padding: 0,
+    topPadding: 0,
+    rightPadding: 0,
+    bottomPadding: 0,
+    leftPadding: 0,
+    horizontalAlign: "center",
+    verticalAlign: "center",
+    ignoredBySearch: true,
+    defaultIcon: DEFAULT_ACTION_BUTTON_ICON,
+    defaultAction: DEFAULT_ACTION_BUTTON_ACTION,
+    captureId: "blueprint-library-searchbar"
+  }),
+  close: freezeStyleVariant({
+    id: CLOSE_ACTION_BUTTON_STYLE_VARIANT,
+    role: "close-action",
+    className: "agui::ActionButton",
+    style: "close_button",
+    ...catalogStyleEvidence("close_button"),
+    styleDescription: "Close button_style from generated Factorio style catalog",
+    derivedFrom: "frame_action_button",
+    capturedSize: { width: 36, height: 36 },
+    contentSize: { width: 24, height: 24 },
+    width: 36,
+    height: 36,
+    naturalWidth: 36,
+    naturalHeight: 36,
+    padding: 0,
+    topPadding: 0,
+    rightPadding: 0,
+    bottomPadding: 0,
+    leftPadding: 0,
+    horizontalAlign: "center",
+    verticalAlign: "center",
+    ignoredBySearch: true,
+    defaultIcon: "close",
+    defaultAction: "close",
+    captureId: "blueprint-library-close-button"
+  })
+});
+
 export function labelStyleVariant(id = "label") {
   const variant =
     Object.values(labelStyleVariants).find(
@@ -260,6 +321,12 @@ export function labelStyleVariant(id = "label") {
     ...labelStyleVariants.base,
     ...variant
   };
+}
+
+export function actionButtonStyleVariant(id = FRAME_ACTION_BUTTON_STYLE_VARIANT) {
+  return Object.values(actionButtonStyleVariants).find(
+    (candidate) => candidate.id === id || candidate.style === id
+  ) ?? actionButtonStyleVariants.frameAction;
 }
 
 function freezeHorizontalFlowStyleReference(styleReference = {}) {
@@ -1458,11 +1525,59 @@ function createLayoutLabelNode(spec, _layoutSettings, luaVariableNames = {}) {
   };
 }
 
+function createLayoutActionButtonNode(spec, _layoutSettings, luaVariableNames = {}) {
+  const variant = actionButtonStyleVariant(spec.styleVariant);
+  const icon = spec.icon ?? variant.defaultIcon;
+  const action = spec.action ?? icon ?? variant.defaultAction;
+
+  return {
+    id: spec.id,
+    luaVariableName: luaVariableNameForNode(spec.id, luaVariableNames),
+    atom: ACTION_BUTTON_ATOM_ID,
+    primitive: "button",
+    className: variant.className,
+    icon,
+    action,
+    enabled: spec.enabled !== false,
+    active: Boolean(spec.active),
+    style: variant.style,
+    styleDescription: variant.styleDescription,
+    derivedFrom: variant.parent ?? variant.derivedFrom,
+    role: variant.role,
+    referenceSize: {
+      width: variant.width,
+      height: variant.height,
+      naturalWidth: variant.naturalWidth,
+      naturalHeight: variant.naturalHeight
+    },
+    styleReference: Object.freeze({
+      variantId: variant.id,
+      ...catalogStyleReferenceEvidence(variant),
+      capturedSize: variant.capturedSize,
+      contentSize: variant.contentSize,
+      width: variant.width,
+      height: variant.height,
+      naturalWidth: variant.naturalWidth,
+      naturalHeight: variant.naturalHeight,
+      padding: variant.padding,
+      topPadding: variant.topPadding,
+      rightPadding: variant.rightPadding,
+      bottomPadding: variant.bottomPadding,
+      leftPadding: variant.leftPadding,
+      horizontalAlign: variant.horizontalAlign,
+      verticalAlign: variant.verticalAlign,
+      ignoredBySearch: variant.ignoredBySearch
+    }),
+    children: []
+  };
+}
+
 const LAYOUT_ATOM_HYDRATORS = Object.freeze({
   [FRAME_ATOM_ID]: Object.freeze({ hydrateSpec: createLayoutFrameNode }),
   [HORIZONTAL_FLOW_ATOM_ID]: Object.freeze({ hydrateSpec: createLayoutHorizontalFlowNode }),
   [LABEL_ATOM_ID]: Object.freeze({ hydrateSpec: createLayoutLabelNode }),
-  [FILLER_ATOM_ID]: Object.freeze({ hydrateSpec: createLayoutFillerNode })
+  [FILLER_ATOM_ID]: Object.freeze({ hydrateSpec: createLayoutFillerNode }),
+  [ACTION_BUTTON_ATOM_ID]: Object.freeze({ hydrateSpec: createLayoutActionButtonNode })
 });
 
 function createLayoutNode(spec, layoutSettings, luaVariableNames = {}, depth = 0) {
@@ -1506,6 +1621,45 @@ function getLabelStyleProperties(node) {
   ].filter((property) => property.value != null);
 }
 
+function getActionButtonStyleProperties(node) {
+  const styleReference = node.styleReference ?? {};
+
+  return [
+    { label: "action", value: node.action },
+    { label: "icon", value: node.icon, indent: 1 },
+    { label: "enabled", value: node.enabled },
+    { label: "active", value: node.active },
+    {
+      label: "content_size",
+      value: styleReference.contentSize ? sizePair(styleReference.contentSize) : null
+    },
+    { label: "width", value: styleReference.width },
+    { label: "height", value: styleReference.height },
+    { label: "natural_width", value: styleReference.naturalWidth },
+    { label: "natural_height", value: styleReference.naturalHeight },
+    { label: "padding", value: styleReference.padding, indent: 1 },
+    { label: "top_padding", value: styleReference.topPadding, indent: 1 },
+    { label: "right_padding", value: styleReference.rightPadding, indent: 1 },
+    { label: "bottom_padding", value: styleReference.bottomPadding, indent: 1 },
+    { label: "left_padding", value: styleReference.leftPadding, indent: 1 },
+    { label: "horizontal_align", value: styleReference.horizontalAlign, indent: 1 },
+    { label: "vertical_align", value: styleReference.verticalAlign, indent: 1 },
+    { label: "ignored_by_search", value: styleReference.ignoredBySearch, indent: 1 }
+  ].filter((property) => property.value != null);
+}
+
+function getLayoutStyleProperties(node) {
+  if (node.atom === ACTION_BUTTON_ATOM_ID) {
+    return getActionButtonStyleProperties(node);
+  }
+
+  if (node.primitive === "label") {
+    return getLabelStyleProperties(node);
+  }
+
+  return getFlowStyleProperties(node.styleReference);
+}
+
 function createLayoutInspectorRows(node) {
   const childRows = modelNodeChildRows(node.children);
 
@@ -1522,10 +1676,7 @@ function createLayoutInspectorRows(node) {
       sizeBeforeStretching: FACTORIO_NOT_IMPLEMENTED,
       maximumHorizontalSquashSize: FACTORIO_NOT_IMPLEMENTED,
       maximumVerticalSquashSize: FACTORIO_NOT_IMPLEMENTED,
-      properties:
-        node.primitive === "label"
-          ? getLabelStyleProperties(node)
-          : getFlowStyleProperties(node.styleReference),
+      properties: getLayoutStyleProperties(node),
       childRows: childRows.length ? childRows : [{ label: "children", value: "" }]
     },
     ...node.children.flatMap(createLayoutInspectorRows)

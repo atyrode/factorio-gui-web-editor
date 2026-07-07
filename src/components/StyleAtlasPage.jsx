@@ -1,4 +1,5 @@
 import {
+  FxActionButton,
   FxButton,
   FxCheckbox,
   FxInset,
@@ -12,6 +13,7 @@ import {
 } from "./factorioGui.jsx";
 import { factorioStyleCatalog, getFactorioStyle } from "../factorioStyleCatalog.js";
 import {
+  actionButtonStyleVariants,
   frameStyleReference,
   frameStyleVariants,
   horizontalFlowStyleVariants,
@@ -99,6 +101,28 @@ const styleEvidenceEntries = [
       ["vertical_stretch", true]
     ],
     gaps: ["asset-backed drawing data", "runtime drag target behavior"]
+  },
+  {
+    atom: "Action Button",
+    role: "frame header",
+    styleName: "frame_action_button",
+    browserFacts: [
+      ["captured_width", actionButtonStyleVariants.frameAction.width],
+      ["captured_height", actionButtonStyleVariants.frameAction.height],
+      ["content_size", "24 x 24"]
+    ],
+    gaps: ["Factorio sprite image", "runtime click behavior", "exact button-state pixels"]
+  },
+  {
+    atom: "Action Button",
+    role: "close",
+    styleName: "close_button",
+    browserFacts: [
+      ["captured_width", actionButtonStyleVariants.close.width],
+      ["captured_height", actionButtonStyleVariants.close.height],
+      ["parent_style", actionButtonStyleVariants.close.derivedFrom]
+    ],
+    gaps: ["Factorio sprite image", "runtime close behavior", "exact button-state pixels"]
   },
   {
     atom: "Filler",
@@ -337,12 +361,38 @@ export function StyleAtlasPage() {
         </AtlasSection>
 
         <AtlasSection title="Buttons">
-          <div className="fx-atlas-flow">
-            <FxButton>Default</FxButton>
-            <FxButton active>Pressed</FxButton>
-            <FxButton disabled>Disabled</FxButton>
-            <FxButton variant="green">Confirm</FxButton>
-            <FxButton variant="red">Remove</FxButton>
+          <div className="fx-atlas-stack">
+            <div className="fx-atlas-flow">
+              <FxButton>Default</FxButton>
+              <FxButton active>Pressed</FxButton>
+              <FxButton disabled>Disabled</FxButton>
+              <FxButton variant="green">Confirm</FxButton>
+              <FxButton variant="red">Remove</FxButton>
+            </div>
+            <div className="fx-atlas-flow" data-anchor="atlas_action_button_samples">
+              <FxActionButton
+                className="fx-gui-action-button"
+                icon="search"
+                label="Search"
+              />
+              <FxActionButton
+                active
+                className="fx-gui-action-button"
+                icon="forward"
+                label="Forward"
+              />
+              <FxActionButton
+                className="fx-gui-action-button"
+                icon="back"
+                label="Back"
+                disabled
+              />
+              <FxActionButton
+                className="fx-gui-action-button"
+                icon="close"
+                label="Close"
+              />
+            </div>
           </div>
         </AtlasSection>
 

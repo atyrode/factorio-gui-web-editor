@@ -14,10 +14,12 @@ import {
   Move,
   Search,
   Undo2,
-  Unlock
+  Unlock,
+  X
 } from "lucide-react";
 import { createBuilderDropTarget } from "../factorioLayoutBuilderDnd.js";
 import {
+  ACTION_BUTTON_ATOM_ID,
   FILLER_ATOM_ID,
   FRAME_ATOM_ID,
   HORIZONTAL_FLOW_ATOM_ID,
@@ -31,6 +33,7 @@ import {
   getFrameTitlebarClipSize,
   getFrameTitlebarContentSize,
   getFrameTitlebarSize,
+  actionButtonStyleVariant,
   labelStyleVariant
 } from "../factorioModel.js";
 
@@ -72,13 +75,15 @@ const actionButtonIcons = {
   redo: Redo2,
   trash: Trash2,
   search: Search,
-  undo: Undo2
+  undo: Undo2,
+  close: X
 };
 
 export function FxActionButton({
   icon,
   label,
   active = false,
+  buttonRef = null,
   className = "",
   type = "button",
   ...props
@@ -88,6 +93,7 @@ export function FxActionButton({
   return (
     <button
       aria-label={label}
+      ref={buttonRef}
       className={[
         "fx-action-button",
         `fx-action-button--${icon}`,
@@ -392,6 +398,17 @@ function fillerStyleVariables(styleReference = {}) {
   };
 }
 
+function actionButtonStyleVariables(styleReference = {}) {
+  const reference = styleReference ?? {};
+
+  return {
+    "--fx-gui-action-button-width": pixelStyleValue(reference.width),
+    "--fx-gui-action-button-height": pixelStyleValue(reference.height),
+    "--fx-gui-action-button-content-width": pixelStyleValue(reference.contentSize?.width),
+    "--fx-gui-action-button-content-height": pixelStyleValue(reference.contentSize?.height)
+  };
+}
+
 function windowBodyStyleVariables(styleReference = {}) {
   const reference = styleReference ?? {};
 
@@ -507,6 +524,40 @@ function createLabelPreviewNode() {
   };
 }
 
+function createActionButtonPreviewNode() {
+  const variant = actionButtonStyleVariant("frame-action-button");
+
+  return {
+    id: "builder_ghost_marker",
+    atom: ACTION_BUTTON_ATOM_ID,
+    primitive: "button",
+    className: variant.className,
+    icon: variant.defaultIcon,
+    action: variant.defaultAction,
+    enabled: true,
+    active: false,
+    style: variant.style,
+    derivedFrom: variant.parent ?? variant.derivedFrom,
+    role: `${variant.role}-preview`,
+    styleReference: {
+      variantId: variant.id,
+      source: variant.source,
+      styleType: variant.styleType,
+      prototypeFields: variant.prototypeFields,
+      parent: variant.parent,
+      width: variant.width,
+      height: variant.height,
+      contentSize: variant.contentSize,
+      naturalWidth: variant.naturalWidth,
+      naturalHeight: variant.naturalHeight,
+      padding: variant.padding,
+      horizontalAlign: variant.horizontalAlign,
+      verticalAlign: variant.verticalAlign
+    },
+    children: []
+  };
+}
+
 function createPreviewNode(previewAtom, parentStyleReference = {}) {
   if (previewAtom === HORIZONTAL_FLOW_ATOM_ID) {
     return createHorizontalFlowPreviewNode(parentStyleReference);
@@ -518,6 +569,10 @@ function createPreviewNode(previewAtom, parentStyleReference = {}) {
 
   if (previewAtom === FILLER_ATOM_ID) {
     return createFillerPreviewNode(parentStyleReference);
+  }
+
+  if (previewAtom === ACTION_BUTTON_ATOM_ID) {
+    return createActionButtonPreviewNode();
   }
 
   return createFramePreviewNode(parentStyleReference);
@@ -711,6 +766,54 @@ function GuiFillerShell({
   );
 }
 
+function GuiActionButtonShell({
+  node,
+  className = "",
+  shellRef,
+  style,
+  ...props
+}) {
+  const buttonStyle = {
+    ...actionButtonStyleVariables(node.styleReference),
+    ...style
+  };
+
+  return (
+    <FxActionButton
+      icon={node.icon}
+      label={node.action ? `Action: ${node.action}` : "Action Button"}
+      active={Boolean(node.active)}
+      className={[
+        "fx-gui-action-button",
+        node.enabled === false ? "is-disabled" : "",
+        className
+      ]
+        .filter(Boolean)
+        .join(" ")}
+      data-anchor={node.id}
+      data-fx-atom={node.atom ?? ACTION_BUTTON_ATOM_ID}
+      data-fx-primitive="button"
+      data-fx-class={node.className}
+      data-fx-style={node.style}
+      data-fx-derived-from={node.derivedFrom}
+      data-fx-style-variant={node.styleReference?.variantId ?? undefined}
+      data-fx-role={node.role ?? undefined}
+      data-fx-action={node.action ?? undefined}
+      data-fx-icon={node.icon ?? undefined}
+      data-fx-enabled={node.enabled ?? undefined}
+      data-fx-active={node.active ?? undefined}
+      data-fx-width={node.styleReference?.width ?? undefined}
+      data-fx-height={node.styleReference?.height ?? undefined}
+      data-fx-content-width={node.styleReference?.contentSize?.width ?? undefined}
+      data-fx-content-height={node.styleReference?.contentSize?.height ?? undefined}
+      aria-disabled={node.enabled === false ? "true" : undefined}
+      buttonRef={shellRef}
+      style={buttonStyle}
+      {...props}
+    />
+  );
+}
+
 function canvasChildElement(parentElement, node) {
   if (!parentElement || !node?.id) {
     return null;
@@ -840,6 +943,10 @@ function canvasMoveAtomLabel(atom) {
     return "Label";
   }
 
+  if (atom === ACTION_BUTTON_ATOM_ID) {
+    return "Action Button";
+  }
+
   return "Filler";
 }
 
@@ -935,7 +1042,9 @@ function CanvasDropPreviewSlot({
       ? GuiHorizontalFlowShell
       : previewNode.primitive === "label"
         ? GuiLabelShell
-        : GuiFillerShell;
+        : previewNode.primitive === "button"
+          ? GuiActionButtonShell
+          : GuiFillerShell;
 
   useEffect(() => {
     const frame = window.requestAnimationFrame(() => setExpanded(true));
@@ -1066,6 +1175,10 @@ function FlowChildren({
 }
 
 function GuiLayoutNode(props) {
+  if (props.node?.atom === ACTION_BUTTON_ATOM_ID) {
+    return <GuiActionButton {...props} />;
+  }
+
   if (props.node?.primitive === "frame") {
     return <GuiFrame {...props} />;
   }
@@ -1079,6 +1192,52 @@ function GuiLayoutNode(props) {
   }
 
   return <GuiFiller {...props} />;
+}
+
+export function GuiActionButton({
+  node,
+  inspectorActive = false,
+  inspectorLocked = false,
+  inspectedAnchor = node.id,
+  builderDragSourceId = null,
+  moveMode = false,
+  onCanvasMoveDragStart,
+  onInspect,
+  onInspectLock
+}) {
+  const actionButtonInspector = inspectorProps({
+    active: inspectorActive,
+    locked: inspectorLocked,
+    anchor: node.id,
+    inspectedAnchor,
+    onInspect,
+    onInspectLock
+  });
+  const moveHandlers = canvasMoveDragHandlers({
+    atom: ACTION_BUTTON_ATOM_ID,
+    moveMode,
+    node,
+    onCanvasMoveDragStart
+  });
+
+  return (
+    <GuiActionButtonShell
+      node={node}
+      className={[
+        actionButtonInspector.className,
+        moveMode ? "is-move-draggable" : "",
+        builderDragSourceId === node.id ? "is-builder-drag-source" : ""
+      ]
+        .filter(Boolean)
+        .join(" ")}
+      tabIndex={actionButtonInspector.tabIndex}
+      onClick={actionButtonInspector.onClick}
+      onFocus={actionButtonInspector.onFocus}
+      onMouseEnter={actionButtonInspector.onMouseEnter}
+      onMouseMove={actionButtonInspector.onMouseMove}
+      {...moveHandlers}
+    />
+  );
 }
 
 export function GuiLabel({

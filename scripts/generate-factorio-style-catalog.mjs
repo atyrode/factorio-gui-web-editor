@@ -25,6 +25,10 @@ const SELECTED_STYLES = Object.freeze([
   "heading_2_label",
   "subheader_caption_label",
   "clickable_label",
+  "button",
+  "frame_button",
+  "frame_action_button",
+  "close_button",
   "empty_widget",
   "draggable_space",
   "draggable_space_header",
@@ -259,6 +263,9 @@ function filterFields(styleSpec = {}) {
   const fields = {};
   for (const [key, value] of Object.entries(styleSpec)) {
     if (STYLE_FIELDS.has(key)) {
+      if (value && typeof value === "object" && !Array.isArray(value)) {
+        continue;
+      }
       fields[camelCase(key)] = normalizeValue(key, value);
     }
   }
