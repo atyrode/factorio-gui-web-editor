@@ -4,8 +4,8 @@ Labtorio is a React/Vite browser app served as static files. The repository
 provides an app container that builds the React bundle and serves it on
 Docker-only port `8080`; it does not bind public host ports.
 
-Use one neutral edge proxy on the host for public HTTP and HTTPS. That proxy is
-the only container that should bind host ports `80` and `443`.
+Use the shared Traefik/Pomerium edge on the host for public HTTP and HTTPS.
+That edge is the only stack that should bind host ports `80` and `443`.
 
 ## Access Posture
 
@@ -39,11 +39,12 @@ The app service is then reachable to other containers on the `web` network as:
 http://labtorio:8080
 ```
 
-## Shared Edge Proxy
+## Shared Edge
 
-The current platform direction is the shared `tyrode-infra` Traefik edge. This
-repository only exposes the internal `labtorio:8080` service on the external
-Docker network named `web`; it does not declare the public route itself.
+The current platform direction is the shared `tyrode-infra` Traefik/Pomerium
+edge. This repository only exposes the internal `labtorio:8080` service on the
+external Docker network named `web`; it does not declare the public route
+itself.
 
 `tyrode-infra` owns the public `labtorio.tyrode.dev` router and Pomerium policy:
 
@@ -52,10 +53,6 @@ The Traefik route is equivalent to:
 ```text
 Host(`labtorio.tyrode.dev`) -> Pomerium -> labtorio:8080
 ```
-
-The old `/home/alex/edge-proxy` Caddy route was only a migration rollback path.
-Do not reintroduce Caddy Basic Auth in this repository; use the shared
-Keycloak/Pomerium setup in `tyrode-infra` instead.
 
 ## Hot Reload Development
 

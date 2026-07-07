@@ -97,8 +97,8 @@ validation discipline come from the global Codex AGENTS file.
   inspection workflow.
 - `docs/factorio-mod-export.md` owns the local Factorio preview mod export
   workflow.
-- `docs/hosting.md` owns Docker/Caddy deployment boundaries for the static app
-  behind a shared edge proxy.
+- `docs/hosting.md` owns Docker/Traefik deployment boundaries for the static
+  app behind the shared edge.
 - Update docs when changing architecture, workflows, validation, assumptions,
   model schemas, exported formats, hosting, or user-visible behavior.
 
