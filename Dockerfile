@@ -12,9 +12,9 @@ COPY scripts ./scripts
 COPY README.md ./
 RUN npm run build
 
-FROM caddy:2.9-alpine
+FROM nginxinc/nginx-unprivileged:1.27-alpine
 
-COPY deploy/labtorio.Caddyfile /etc/caddy/Caddyfile
-COPY --from=build /app/dist /srv/labtorio
+COPY deploy/labtorio.nginx.conf /etc/nginx/conf.d/default.conf
+COPY --from=build /app/dist /usr/share/nginx/html
 
 EXPOSE 8080

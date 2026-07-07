@@ -70,7 +70,7 @@ REQUIRED_FILES = [
     "examples/api/revise-existing.commands.json",
     "Dockerfile",
     "compose.yaml",
-    "deploy/labtorio.Caddyfile",
+    "deploy/labtorio.nginx.conf",
 ]
 
 REQUIRED_ANCHORS = [
@@ -189,7 +189,7 @@ def main() -> int:
             "docs/factorio-style-sources.md",
             "Dockerfile",
             "compose.yaml",
-            "deploy/labtorio.Caddyfile",
+            "deploy/labtorio.nginx.conf",
     ]
     scanned_files.extend(
         str(path.relative_to(ROOT))
